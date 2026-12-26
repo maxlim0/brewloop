@@ -457,6 +457,16 @@ class Guide:
             text, kind = "Чайник, тара", "confirm"  # unmistakable by weight; the owner tares it next
         if ev == "dripper_on" and d > 76.2:
             text += " с фильтром"
+        if ev == "grounds_in":  # exact grams; short of the recipe: say so; the recipe once, when the dose is in
+            want = self.dose or 0
+            text = f"Кофе в воронке, {fmt_g(d)}"
+            if want and want - d > 0.4:
+                text += f". Не хватает {fmt_g(want - d)} до {str(round(want, 1)).removesuffix('.0').replace('.', ',')}"
+            elif getattr(self, "voice_pours", False) and self.beeps and not getattr(self, "recipe_said", False):
+                self.recipe_said = True
+                steps = [f"блум до {int(self.targets[0])}"] + [
+                    f"{t_(at)} до {int(g)}" for at, g in zip(self.beeps, self.targets[1:])]
+                text += ". Рецепт: " + ", ".join(steps)
         if kind == "guess":
             text = "Похоже, " + text[0].lower() + text[1:]
         if ev == "dripper_off":

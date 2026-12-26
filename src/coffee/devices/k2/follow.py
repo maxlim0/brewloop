@@ -91,7 +91,7 @@ def add_record_args(g) -> None:
                    help="change settings once at the first connection (temp, flow, soak, pause, extraction); needs --yes")
     g.add_argument("--machine-stop-at", metavar="G", type=float,
                    help="stop the pump when the scale reads G grams (coffee still runs after it); needs --scale and --yes")
-    g.add_argument("--machine-auto-scale", action="store_true",
+    g.add_argument("--machine-auto-scale", action="store_true", default=None,
                    help="tare the cup when the machine starts and start the scale timer at the main pump; needs --scale")
 
 
