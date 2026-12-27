@@ -449,7 +449,7 @@ function now() {
 // ---- servings per day / week / month ----
 const PERIODS = [["14", "2 недели"], ["30", "месяц"], ["90", "3 месяца"], ["365", "год"], ["all", "всё время"]];
 const STEPS = [["day", "по дням"], ["week", "по неделям"], ["month", "по месяцам"]];
-const CH = {per: "14", step: "day"};
+const CH = {per: "30", step: "day"};
 const dose = b => { const d = b.dose_g; return Array.isArray(d) ? (d[0] + d[d.length - 1]) / 2 : (+d || 0); };
 // what ended up in the cup, ml (1 g = 1 ml): espresso output, V60 cup (or water minus ≈2.5 g per g of coffee left in the grounds), dzezva water, mokka output
 const liquid = b => {
