@@ -46,6 +46,47 @@ The first use of it is a voice guide for V60 that says the next step and confirm
 Built on [bleak](https://github.com/hbldh/bleak). A new device is one more package, see
 [Adding a device](#adding-a-device).
 
+## Demo
+
+Screenshots of the viewer (`coffee plot`) on real recordings from [`recordings/`](recordings). Weight on top,
+flow below, labeled events as bands and lines with their names, all on one time axis (the scale timer).
+
+**V60, whole recording**: everything the scale saw from switching on to switching off. Beans weighed in a
+container, kettle on, tare, water poured (here once without a tare, so the water went back into the bottle and was
+weighed again), cup, dripper with filter, grounds, bed leveled, timer, four pours, dripper off, cup off.
+
+![V60: the whole recording with every labeled event](docs/img/v60-whole-recording.png)
+
+**V60, the brew**: four pours with the weight each one reached, the drawdown, dripper off at 3:00, cup off.
+
+![V60: four pours, drawdown, dripper off](docs/img/v60-brew.png)
+
+**Espresso shot, scale and machine together**: the orange strip is the machine's pump, from its own log. The
+recorder tared the scale and started its timer by itself (`--machine-auto-scale`), then come the first drop, the main
+flow (about 1.8 g/s), the pump stopped by weight (stop sent at 15.3 g, the machine stopped at 18.5 g), the drip tail,
+the cup lifted and the machine's lid put under the spout for the last drips.
+
+![Espresso: auto timer, first drop, main pump, stop by weight, drip tail](docs/img/espresso-shot.png)
+
+**Events labeled so far** (20 recordings: 9 V60, 11 espresso), full vocabulary in [docs/labeling.md](docs/labeling.md):
+
+| Group | Events |
+|---|---|
+| Prep | `dose`, `container_on` / `container_off`, `kettle_on`, `kettle_lid_off`, `kettle_fill`, `kettle_off`, `tare`, `timer_start`, `bump`, `scale_moved`, `prep`, `scale_off` |
+| Pour-over | `cup_on`, `dripper_on`, `filter_on`, `grounds_in`, `brush`, `level_bed`, `pour` (1 = bloom), `dripper_off`, `cup_off` |
+| Espresso | `first_drop`, `flow_ramp`, `preinfusion_drip`, `pump_main`, `target`, `pump_stop`, `drip_tail`, `catch_cup_on`, `add_in` (sugar, juice) |
+
+**What the voice guide said** during that shot, live in headphones (Russian; it confirms what was just done):
+
+| Phrase | Meaning |
+|---|---|
+| Весы подключены. Мельница на 113, не менять. Взвесь зерно, 12 грамм. | scale connected; grinder stays at 113; weigh 12 g of beans |
+| Машина настроена под рецепт: 92 градуса, поток 3, предсмачивание 8, пауза 10, экстракция 80. | machine set to the recipe |
+| Зерно взвешено, 12,1 грамма. Смолите зерно. | beans weighed: 12.1 g; grind them |
+| Чашка. / Сахар, 7,9 грамма. | cup on; sugar 7.9 g |
+| Машина пошла. / Таймер. / Насос стоп. | machine started; scale timer started; pump stopped |
+| 24, снимай чашку. / Сок, 112 грамм. | 24 g, take the cup; juice 112 g |
+
 ## Install and run (uv: macOS / Linux / Windows)
 
 ```sh
