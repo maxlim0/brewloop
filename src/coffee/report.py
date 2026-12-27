@@ -211,6 +211,18 @@ details ul { margin: 8px 0; padding-left: 20px; } details li { margin: 5px 0; ma
 .grind { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 4px; } .grind .card { padding: 8px 14px; }
 .doc { max-width: 900px; } .doc h2 { font-size: 22px; margin-top: 0; } .doc h3 { font-size: 18px; margin: 26px 0 8px; } .doc h4 { font-size: 16px; margin: 18px 0 6px; }
 .doc li { margin: 4px 0; } .doc table { margin: 8px 0 14px; } .doc code { font-size: 14px; }
+.stat { position: relative; margin: 16px 0 6px; }
+.ctl { display: flex; gap: 16px; margin-bottom: 10px; color: var(--muted); font-size: 14px; }
+.ctl select { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; margin-left: 6px; }
+.tiles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+.tile { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; min-width: 150px; }
+.tile .k { font-size: 13px; color: var(--muted); } .tile .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart { width: 100%; } .chart svg { display: block; }
+.chart .bar { fill: var(--accent); } .chart .grid { stroke: var(--line); } .chart .base { stroke: var(--muted); stroke-width: 1; }
+.chart .ax { fill: var(--muted); font-size: 12px; } .chart .cap { fill: var(--fg); font-size: 12px; font-weight: 600; }
+.chart .hit { fill: transparent; cursor: default; outline: none; } .chart .hit:hover, .chart .hit:focus { fill: color-mix(in srgb, var(--fg) 5%, transparent); }
+.tip { position: absolute; bottom: 200px; transform: translateX(-50%); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.12); pointer-events: none; white-space: nowrap; }
+.tip .tv { font-weight: 600; }
 @media (max-width: 800px) { .app { grid-template-columns: 1fr; } nav { position: static; height: auto; } main { padding: 16px; } }
 </style>
 </head>
@@ -271,7 +283,7 @@ function nav(active, filter = "") {
   const ins = lots.filter(l => l.in_stock), outs = lots.filter(l => !l.in_stock);
   document.getElementById("nav").innerHTML =
     `<input id="q" placeholder="Поиск лота" value="${esc(filter)}">` +
-    `<a href="#now" class="${active === "now" ? "on" : ""}">Сейчас</a><a href="#water" class="${active === "water" ? "on" : ""}">Вода</a>` +
+    `<a href="#now" class="${active === "now" ? "on" : ""}">Дашборд</a><a href="#water" class="${active === "water" ? "on" : ""}">Вода</a>` +
     (S.equipment ? `<a href="#tools" class="${active === "tools" ? "on" : ""}">Техника</a>` : "") +
     `<div class="grp">В наличии</div>${ins.map(link).join("") || '<div class="muted" style="padding:4px 8px">нет</div>'}` +
     (outs.length ? `<div class="grp">Закончились</div>${outs.map(link).join("")}` : "");
@@ -372,10 +384,94 @@ function now() {
       return `<tr><td>${i ? "" : `<a href="#lot/${l.id}">${esc(l.name)}</a>`}</td><td><a href="#lot/${l.id}/${m}">${METHOD[m]}</a><span class="mark">${esc(mk)}</span></td>` +
         `<td>${esc(short)}</td><td>${last ? dmy(last.date) : '<span class="muted">не варил</span>'}</td><td>${last ? scoreTag((last.taste || {}).score) : ""}</td></tr>`;
     })).join("");
+  const total = S.brews.reduce((a, b) => a + dose(b), 0);
   document.getElementById("main").innerHTML =
-    `<h1>Сейчас</h1><div class="sub">журнал на ${dmy(S.today)} · ${S.brews.length} варок · ${Object.keys(S.lots).length} лотов</div>` +
+    `<h1>Дашборд</h1><div class="sub">журнал на ${dmy(S.today)} · ${S.brews.length} ${plural(S.brews.length, "варка", "варки", "варок")} · ` +
+    `${Object.keys(S.lots).length} ${plural(Object.keys(S.lots).length, "лот", "лота", "лотов")} · ${grams(total)} кофе смолото</div>` +
+    `<div class="stat">` +
+    `<div class="ctl"><label>Период <select id="per">${PERIODS.map(([v, t]) => `<option value="${v}"${v === CH.per ? " selected" : ""}>${t}</option>`).join("")}</select></label>` +
+    `<label>Шаг <select id="step">${STEPS.map(([v, t]) => `<option value="${v}"${v === CH.step ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>` +
+    `<div id="tiles" class="tiles"></div><div id="chart" class="chart"></div><div id="tip" class="tip" hidden></div></div>` +
     `<h2>Как стоит техника</h2><div class="grind">${gr}</div>` +
     `<h2>В наличии: рецепт на следующий раз</h2><table class="now"><tr><th>Лот</th><th>Метод</th><th>Рецепт</th><th>Последняя</th><th>Оценка</th></tr>${rows}</table>`;
+  document.getElementById("per").onchange = e => { CH.per = e.target.value; chart(); };
+  document.getElementById("step").onchange = e => { CH.step = e.target.value; chart(); };
+  chart();
+}
+
+// ---- servings per day / week / month ----
+const PERIODS = [["14", "2 недели"], ["30", "месяц"], ["90", "3 месяца"], ["365", "год"], ["all", "всё время"]];
+const STEPS = [["day", "по дням"], ["week", "по неделям"], ["month", "по месяцам"]];
+const CH = {per: "14", step: "day"};
+const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
+const dose = b => { const d = b.dose_g; return Array.isArray(d) ? (d[0] + d[d.length - 1]) / 2 : (+d || 0); };
+const grams = g => g >= 1000 ? `${num((g / 1000).toFixed(2))} кг` : `${Math.round(g)} г`;
+const iso = d => d.toISOString().slice(0, 10);
+const day0 = s => new Date(s + "T00:00:00Z");
+const MON = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+function binKey(d, step) {  // d: Date (UTC midnight)
+  if (step === "month") return iso(d).slice(0, 7);
+  if (step === "week") { const x = new Date(d); x.setUTCDate(x.getUTCDate() - (x.getUTCDay() + 6) % 7); return iso(x); }
+  return iso(d);
+}
+function binLabel(k, step) {
+  if (step === "month") return `${MON[+k.slice(5, 7) - 1]} ${k.slice(2, 4)}`;
+  return `${k.slice(8, 10)}.${k.slice(5, 7)}`;
+}
+function chart() {
+  const end = day0(S.today);
+  const first = S.brews.length ? day0(S.brews.map(b => b.date).sort()[0]) : end;
+  const start = CH.per === "all" ? first : new Date(end - (CH.per - 1) * 864e5);
+  const inPer = S.brews.filter(b => day0(b.date) >= start && day0(b.date) <= end);
+  // every bin in the period, empty ones too
+  const bins = new Map();
+  for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    const k = binKey(d, CH.step);
+    if (!bins.has(k)) bins.set(k, []);
+  }
+  inPer.forEach(b => bins.get(binKey(day0(b.date), CH.step))?.push(b));
+  const days = Math.round((end - start) / 864e5) + 1;
+  const g = inPer.reduce((a, b) => a + dose(b), 0);
+  document.getElementById("tiles").innerHTML = [
+    ["Порций за период", inPer.length], ["Кофе за период", grams(g)],
+    ["В среднем в день", num((inPer.length / days).toFixed(1)) + " порц."],
+    ["Всего порций", S.brews.length]].map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+  const keys = [...bins.keys()], vals = keys.map(k => bins.get(k).length);
+  const W = Math.max(document.getElementById("chart").clientWidth, 400), H = 190, L = 28, B = 24, T = 18;
+  const max = Math.max(2, ...vals), band = (W - L) / keys.length, bw = Math.min(24, band * 0.7);
+  const y = v => T + (H - T - B) * (1 - v / max);
+  const ticks = [...new Set([0, Math.round(max / 2), max])];
+  const every = Math.ceil(keys.length / Math.floor((W - L) / 46));
+  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Порции ${STEPS.find(x => x[0] === CH.step)[1]}">`;
+  ticks.forEach(t => svg += `<line x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}" class="grid"/><text x="${L - 6}" y="${y(t) + 4}" class="ax" text-anchor="end">${t}</text>`);
+  keys.forEach((k, i) => {
+    const v = vals[i], x = L + band * i + (band - bw) / 2, top = y(v), h = H - B - top;
+    if (v) svg += `<path d="M${x},${H - B} V${top + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${H - B} Z" class="bar"/>`;
+    if (v && keys.length <= 31) svg += `<text x="${x + bw / 2}" y="${top - 5}" class="cap" text-anchor="middle">${v}</text>`;
+    if (i % every === 0) svg += `<text x="${x + bw / 2}" y="${H - 6}" class="ax" text-anchor="middle">${binLabel(k, CH.step)}</text>`;
+    svg += `<rect x="${L + band * i}" y="${T}" width="${band}" height="${H - T - B}" class="hit" data-i="${i}" tabindex="0"/>`;
+  });
+  svg += `<line x1="${L}" x2="${W}" y1="${H - B}" y2="${H - B}" class="base"/></svg>`;
+  const el = document.getElementById("chart");
+  el.innerHTML = svg;
+  const tip = document.getElementById("tip");
+  const show = (r, i) => {
+    const bs = bins.get(keys[i]);
+    const by = ORDER.concat("other").map(m => [m, bs.filter(b => b.method === m).length]).filter(([, n]) => n);
+    tip.replaceChildren();
+    const head = document.createElement("div"); head.className = "tv";
+    head.textContent = `${bs.length} ${plural(bs.length, "порция", "порции", "порций")} · ${grams(bs.reduce((a, b) => a + dose(b), 0))}`;
+    const sub = document.createElement("div"); sub.className = "muted";
+    sub.textContent = (CH.step === "day" ? dmy(keys[i]) : CH.step === "week" ? "неделя с " + dmy(keys[i]) : binLabel(keys[i], "month")) +
+      (by.length ? " · " + by.map(([m, n]) => `${METHOD[m] || "другое"} ${n}`).join(", ") : "");
+    tip.append(head, sub); tip.hidden = false;
+    const box = el.getBoundingClientRect(), rr = r.getBoundingClientRect();
+    tip.style.left = Math.min(rr.left - box.left + rr.width / 2, box.width - 200) + "px";
+  };
+  el.querySelectorAll(".hit").forEach(r => {
+    r.onpointerenter = r.onfocus = () => show(r, +r.dataset.i);
+    r.onpointerleave = r.onblur = () => { tip.hidden = true; };
+  });
 }
 
 function waterView() {
