@@ -103,7 +103,7 @@ def report(path: Path, out: Path | None, open_browser: bool) -> Path:
     if (root / "recordings").is_dir():  # the viewer the brew links point to, next to the report
         recs_w = collect(root / "recordings")
         if recs_w:
-            (out.parent / "index.html").write_text(build_html(recs_w, recs_w[0]["id"]))
+            (out.parent / "plot.html").write_text(build_html(recs_w, recs_w[0]["id"]))
     print(f"Report: {out}")
     if open_browser:
         webbrowser.open(out.resolve().as_uri())
@@ -126,7 +126,7 @@ def serve(path: Path, port: int, open_browser: bool) -> None:
                 elif route == "/data.json":
                     body = json.dumps({**payload(J.state(J.load(path)), root), "stamp": stamp(path)}, ensure_ascii=False)
                     kind = "application/json"
-                elif route == "/index.html":
+                elif route == "/plot.html":
                     recs_w = collect(root / "recordings")
                     body, kind = build_html(recs_w, recs_w[0]["id"] if recs_w else ""), "text/html"
                 else:
@@ -223,6 +223,8 @@ details ul { margin: 8px 0; padding-left: 20px; } details li { margin: 5px 0; ma
 .chart .hit { fill: transparent; cursor: default; outline: none; } .chart .hit:hover, .chart .hit:focus { fill: color-mix(in srgb, var(--fg) 5%, transparent); }
 .tip { position: absolute; bottom: 200px; transform: translateX(-50%); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.12); pointer-events: none; white-space: nowrap; }
 .tip .tv { font-weight: 600; }
+.lang { display: flex; gap: 4px; margin-bottom: 10px; } .lang button { font: inherit; font-size: 13px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--muted); cursor: pointer; }
+.lang button.on { color: var(--fg); border-color: var(--accent); font-weight: 600; }
 @media (max-width: 800px) { .app { grid-template-columns: 1fr; } nav { position: static; height: auto; } main { padding: 16px; } }
 </style>
 </head>
@@ -230,11 +232,48 @@ details ul { margin: 8px 0; padding-left: 20px; } details li { margin: 5px 0; ma
 <div class="app"><nav id="nav"></nav><main id="main"></main></div>
 <script>
 let S = __DATA__;
+// ?lang=en in the address wins (for links), then the last choice in this browser
+let LANG = new URLSearchParams(location.search).get("lang") || (() => { try { return localStorage.getItem("lang") || "ru"; } catch (e) { return "ru"; } })();
+const EN = {
+  "Эспрессо": "Espresso", "Джезва": "Dzezva", "Мока": "Mokka", "другое": "other",
+  "г": "g", "мл": "ml", "л": "L", "кг": "kg", "мес.": "mo", "порц.": "serv.",
+  "К": "Ac", "Г": "Bi", "С": "Sw", "Т": "Bo", "сахар": "sugar", "сок": "juice",
+  "Доза": "Dose", "Помол": "Grind", "Вода": "Water", "Проливы": "Pours", "Стекло": "Drawdown",
+  "Поток · пред+пауза · extr": "Flow · soak+pause · extr", "Г/с": "g/s", "Стоп → встал": "Stop → stopped", "сам": "self",
+  "Выход": "Output", "Напиток": "Drink", "Объём": "Volume", "Старт": "Start", "Снял": "Off", "Плита": "Heat", "Пошёл": "Flow start",
+  "Стоп насоса": "Pump stop", "Снять чашку": "Lift the cup", "Воронку снять": "Dripper off", "Снять": "Take off",
+  "Поиск лота": "Search lots", "Дашборд": "Dashboard", "Техника": "Equipment", "В наличии": "In stock", "нет": "none", "Закончились": "Finished",
+  "Рецепта нет": "No recipe", "после варки": "after the brew of", "стартовый": "starting", "Весь рецепт": "Full recipe",
+  "Варок нет.": "No brews.", "перерыв": "gap", "не эталон": "not a reference", "запись": "recording",
+  "Изменено": "Changed", "Добавки": "Add-ins", "открыть график →": "open the chart →",
+  "Дата": "Date", "Вкус": "Taste", "Оценка": "Score",
+  "Обжарщик": "Roaster", "Происхождение": "Origin", "Обработка": "Process", "Обжарка": "Roast", "Ноты": "Flavour notes",
+  "Моя оценка лота.": "My verdict on the lot.", "Рецепт обжарщика.": "Roaster's recipe.", "Состав.": "Blend.", "м": "m",
+  "Рецепт на следующий раз": "Recipe for the next brew", "Варки": "Brews", "· нажми на строку, чтобы прочитать": "· click a row to read it",
+  "Выводы": "Findings", "История рецепта": "Recipe history", "закончился": "finished", "О лоте": "About the lot",
+  "смолото": "ground", "с": "since", "Машина: t° · поток · пред+пауза · extr": "Machine: t° · flow · soak+pause · extr", "Чайник (V60)": "Kettle (V60)",
+  "не варил": "not brewed", "журнал на": "journal as of", "кофе смолото": "coffee ground", "выпито": "drunk",
+  "Период": "Period", "Шаг": "Step", "Как стоит техника": "Equipment settings now", "В наличии: рецепт на следующий раз": "In stock: recipe for the next brew",
+  "Лот": "Lot", "Метод": "Method", "Рецепт": "Recipe", "Последняя": "Last",
+  "2 недели": "2 weeks", "месяц": "month", "3 месяца": "3 months", "год": "year", "всё время": "all time",
+  "по дням": "by day", "по неделям": "by week", "по месяцам": "by month",
+  "Порций за период": "Servings in period", "Кофе за период": "Coffee in period", "Выпито за период": "Drunk in period",
+  "В среднем в день": "Average per day", "Всего порций": "Servings in total", "Порции": "Servings", "кофе": "coffee", "неделя с": "week of",
+  "Минералы": "Minerals", "Жёсткость": "Hardness", "Щёлочность": "Alkalinity",
+  "мг/л; жёсткость и щёлочность как CaCO₃. Ориентир SCA: минералы ≈150, жёсткость ≈68, щёлочность ≈40": "mg/l; hardness and alkalinity as CaCO₃. SCA target: minerals ≈150, hardness ≈68, alkalinity ≈40",
+  "Текст справочника на русском.": "The equipment notes are in Russian.",
+};
+const T = s => LANG === "en" ? (EN[s] ?? s) : s;
+const plural = (n, one, few, many, en1, en2) => {
+  if (LANG === "en") return n === 1 ? en1 : en2;
+  const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many;
+};
 const METHOD = {v60: "V60", espresso: "Эспрессо", dzezva: "Джезва", mokka: "Мока"};
+const M = m => T(METHOD[m] || "другое");
 const ORDER = ["v60", "espresso", "dzezva", "mokka"];
 const GRINDER = {comandante: "Comandante", "j-ultra": "J-Ultra"};
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-const num = v => v == null ? "" : Array.isArray(v) ? v.map(num).join("–") : String(v).replace(".", ",");
+const num = v => v == null ? "" : Array.isArray(v) ? v.map(num).join("–") : LANG === "ru" ? String(v).replace(".", ",") : String(v);
 const dmy = d => d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(2, 4)}` : "";
 const mmss = s => Array.isArray(s) ? s.map(mmss).join("–") : s == null ? "?" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 const water = id => (S.waters[id] || {}).name || id || "";
@@ -245,10 +284,10 @@ const lastDate = lot => brewsOf(lot).map(b => b.date).sort().pop() || "";
 const lastUse = lot => S.brews.reduce((m, b, i) => b.lot === lot ? i : m, -1);
 const byUse = (a, b) => lastUse(b.id) - lastUse(a.id) || a.name.localeCompare(b.name);
 const scoreTag = v => v == null ? "" : `<span class="score ${v >= 5 ? "s-hi" : v <= 2 ? "s-lo" : ""}">${v}</span>`;
-const taste = t => !t ? "" : [["acidity", "К"], ["bitterness", "Г"], ["sweetness", "С"], ["body", "Т"]].filter(([k]) => k in t).map(([k, l]) => l + t[k]).join(" ");
+const taste = t => !t ? "" : [["acidity", "К"], ["bitterness", "Г"], ["sweetness", "С"], ["body", "Т"]].filter(([k]) => k in t).map(([k, l]) => T(l) + t[k]).join(" ");
 const pours = p => !p ? "" : p.map(([t, g]) => t == null ? g : `${mmss(t)}→${g}`).join(" ");
 const k2 = m => !m ? "" : `${m.flow} · ${m.soak_s}+${m.pause_s} · ${m.extraction ?? "—"}`;
-const sugarJuice = a => !a ? "" : ["sugar_g", "juice_g"].some(k => k in a) ? `сахар ${num(a.sugar_g)}, сок ${num(a.juice_g)}` : Object.keys(a).join(", ");
+const sugarJuice = a => !a ? "" : ["sugar_g", "juice_g"].some(k => k in a) ? `${T("сахар")} ${num(a.sugar_g)}, ${T("сок")} ${num(a.juice_g)}` : Object.keys(a).join(", ");
 
 // columns per method: [title, value(brew)]
 const COLS = {
@@ -256,22 +295,22 @@ const COLS = {
         ["Проливы", b => pours(b.pours)], ["Стекло", b => b.drawdown_s ? mmss(b.drawdown_s) : ""]],
   espresso: [["Доза", b => num(b.dose_g)], ["Помол", b => b.grind], ["t°", b => b.temp_c],
              ["Поток · пред+пауза · extr", b => k2(b.machine)], ["Г/с", b => num(b.main_flow_gs)],
-             ["Стоп → встал", b => b.stop_at_g ? `${num(b.stop_at_g)} → ${num(b.pump_stop_g)}` : b.pump_stop_g ? `сам ${num(b.pump_stop_g)}` : ""],
+             ["Стоп → встал", b => b.stop_at_g ? `${num(b.stop_at_g)} → ${num(b.pump_stop_g)}` : b.pump_stop_g ? `${T("сам")} ${num(b.pump_stop_g)}` : ""],
              ["Выход", b => num(b.yield_g)], ["Напиток", b => esc(b.drink || "")]],
-  dzezva: [["Доза", b => num(b.dose_g)], ["Помол", b => b.grind], ["Объём", b => b.water_ml ? num(b.water_ml) + " мл" : ""],
+  dzezva: [["Доза", b => num(b.dose_g)], ["Помол", b => b.grind], ["Объём", b => b.water_ml ? num(b.water_ml) + " " + T("мл") : ""],
            ["Старт", b => b.start_temp_c != null ? b.start_temp_c + "°" : ""], ["Снял", b => b.off_at_s ? mmss(b.off_at_s) : ""],
            ["Вода", b => water(b.water)]],
 };
-COLS.mokka = [["Доза", b => num(b.dose_g)], ["Помол", b => b.grind], ["Вода", b => b.water_ml ? num(b.water_ml) + " мл" : ""],
+COLS.mokka = [["Доза", b => num(b.dose_g)], ["Помол", b => b.grind], ["Вода", b => b.water_ml ? num(b.water_ml) + " " + T("мл") : ""],
   ["Плита", b => esc(b.heat ?? "")], ["Пошёл", b => b.flow_start_s ? mmss(b.flow_start_s) : ""], ["Снял", b => b.off_at_s ? mmss(b.off_at_s) : ""],
-  ["Выход", b => b.yield_ml ? num(b.yield_ml) + " мл" : ""], ["Вода", b => water(b.water)]];
+  ["Выход", b => b.yield_ml ? num(b.yield_ml) + " " + T("мл") : ""], ["Вода", b => water(b.water)]];
 COLS.other = [["Доза", b => num(b.dose_g)], ["Помол", b => b.grind], ["t°", b => b.temp_c], ["Вода", b => water(b.water)]];
 // recipe fields shown big, from recipe.params
-const RFIELDS = [["Доза", p => p.dose_g != null && num(p.dose_g) + " г"], ["Помол", p => p.grind != null && `${GRINDER[p.grinder] || ""} ${p.grind}`],
-  ["t°", p => p.temp_c != null && num(p.temp_c) + " °C"], ["Объём", p => p.water_g ? num(p.water_g) + " г" : p.water_ml ? num(p.water_ml) + " мл" : false],
+const RFIELDS = [["Доза", p => p.dose_g != null && num(p.dose_g) + " " + T("г")], ["Помол", p => p.grind != null && `${GRINDER[p.grinder] || ""} ${p.grind}`],
+  ["t°", p => p.temp_c != null && num(p.temp_c) + " °C"], ["Объём", p => p.water_g ? num(p.water_g) + " " + T("г") : p.water_ml ? num(p.water_ml) + " " + T("мл") : false],
   ["Вода", p => p.water && water(p.water)], ["Старт", p => p.start_temp_c != null && num(p.start_temp_c) + " °C"],
-  ["Поток · пред+пауза · extr", p => p.machine && k2(p.machine)], ["Стоп насоса", p => p.stop_at_g && num(p.stop_at_g) + " г"],
-  ["Снять чашку", p => p.cup_off_g && num(p.cup_off_g) + " г"], ["Выход", p => p.yield_g && num(p.yield_g) + " г"],
+  ["Поток · пред+пауза · extr", p => p.machine && k2(p.machine)], ["Стоп насоса", p => p.stop_at_g && num(p.stop_at_g) + " " + T("г")],
+  ["Снять чашку", p => p.cup_off_g && num(p.cup_off_g) + " " + T("г")], ["Выход", p => p.yield_g && num(p.yield_g) + " " + T("г")],
   ["Проливы", p => p.pours && pours(p.pours)], ["Воронку снять", p => p.dripper_off_s && mmss(p.dripper_off_s)],
   ["Снять", p => p.off_at_s && (Array.isArray(p.off_at_s) ? p.off_at_s.map(mmss).join("–") : mmss(p.off_at_s))]];
 
@@ -282,48 +321,53 @@ function nav(active, filter = "") {
   const link = l => `<a href="#lot/${l.id}" class="${active === l.id ? "on" : ""}">${esc(l.name)}<span class="n">${brewsOf(l.id).length}</span></a>`;
   const ins = lots.filter(l => l.in_stock), outs = lots.filter(l => !l.in_stock);
   document.getElementById("nav").innerHTML =
-    `<input id="q" placeholder="Поиск лота" value="${esc(filter)}">` +
-    `<a href="#now" class="${active === "now" ? "on" : ""}">Дашборд</a><a href="#water" class="${active === "water" ? "on" : ""}">Вода</a>` +
-    (S.equipment ? `<a href="#tools" class="${active === "tools" ? "on" : ""}">Техника</a>` : "") +
-    `<div class="grp">В наличии</div>${ins.map(link).join("") || '<div class="muted" style="padding:4px 8px">нет</div>'}` +
-    (outs.length ? `<div class="grp">Закончились</div>${outs.map(link).join("")}` : "");
+    `<div class="lang">${["ru", "en"].map(x => `<button data-l="${x}" class="${x === LANG ? "on" : ""}">${x.toUpperCase()}</button>`).join("")}</div>` +
+    `<input id="q" placeholder="${T("Поиск лота")}" value="${esc(filter)}">` +
+    `<a href="#now" class="${active === "now" ? "on" : ""}">${T("Дашборд")}</a><a href="#water" class="${active === "water" ? "on" : ""}">${T("Вода")}</a>` +
+    (S.equipment ? `<a href="#tools" class="${active === "tools" ? "on" : ""}">${T("Техника")}</a>` : "") +
+    `<div class="grp">${T("В наличии")}</div>${ins.map(link).join("") || `<div class="muted" style="padding:4px 8px">${T("нет")}</div>`}` +
+    (outs.length ? `<div class="grp">${T("Закончились")}</div>${outs.map(link).join("")}` : "");
+  document.querySelectorAll(".lang button").forEach(b => b.onclick = () => {
+    LANG = b.dataset.l; try { localStorage.setItem("lang", LANG); } catch (e) {}
+    document.documentElement.lang = LANG; route(false);
+  });
   const q = document.getElementById("q");
   q.oninput = () => { nav(active, q.value); const n = document.getElementById("q"); n.focus(); n.setSelectionRange(q.value.length, q.value.length); };
 }
 
 function recipeCard(r) {
-  if (!r) return '<div class="card muted">Рецепта нет</div>';
+  if (!r) return `<div class="card muted">${T("Рецепта нет")}</div>`;
   const p = r.params || {};
   const fields = RFIELDS.map(([k, fn]) => [k, fn(p)]).filter(([, v]) => v);
-  const since = r.after ? `после варки ${dmy(r.date)}` : `стартовый, ${dmy(r.date)}`;
+  const since = r.after ? `${T("после варки")} ${dmy(r.date)}` : `${T("стартовый")}, ${dmy(r.date)}`;
   return `<div class="card"><div class="since">${since}</div>` +
-    (fields.length ? `<div class="fields">${fields.map(([k, v]) => `<div class="f"><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>
-     <details class="rtext"><summary>Весь рецепт</summary>${esc(r.text)}${r.args ? `<div><code>${esc(r.args)}</code></div>` : ""}</details>`
+    (fields.length ? `<div class="fields">${fields.map(([k, v]) => `<div class="f"><div class="k">${T(k)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>
+     <details class="rtext"><summary>${T("Весь рецепт")}</summary>${esc(r.text)}${r.args ? `<div><code>${esc(r.args)}</code></div>` : ""}</details>`
      : `<div>${esc(r.text)}</div>`) + `</div>`;
 }
 
 function brewTable(lot, m) {
   const bs = brewsOf(lot, m).slice().reverse();
   const cols = COLS[m].filter(([, fn]) => bs.some(b => { const v = fn(b); return v !== "" && v != null; }));
-  if (!bs.length) return '<p class="muted">Варок нет.</p>';
+  if (!bs.length) return `<p class="muted">${T("Варок нет.")}</p>`;
   let rows = "", prev = null;
   bs.forEach((b, i) => {
     if (prev) {
       const days = (new Date(prev.date) - new Date(b.date)) / 864e5;
-      if (days > 60) rows += `<tr class="gap"><td colspan="${cols.length + 4}">перерыв ${Math.round(days / 30)} мес.</td></tr>`;
+      if (days > 60) rows += `<tr class="gap"><td colspan="${cols.length + 4}">${T("перерыв")} ${Math.round(days / 30)} ${T("мес.")}</td></tr>`;
     }
     prev = b;
     const t = b.taste || {};
-    const tags = (b.reference === false ? '<span class="tag">не эталон</span>' : "") + (b.recording ? ' <span class="tag">запись</span>' : "");
+    const tags = (b.reference === false ? `<span class="tag">${T("не эталон")}</span>` : "") + (b.recording ? ` <span class="tag">${T("запись")}</span>` : "");
     rows += `<tr class="b" data-i="${i}"><td>${dmy(b.date)}</td>${cols.map(([, fn]) => `<td>${fn(b) ?? ""}</td>`).join("")}` +
       `<td>${taste(t)}</td><td>${scoreTag(t.score)}</td><td>${tags}</td></tr>` +
       `<tr class="more" data-i="${i}" hidden><td colspan="${cols.length + 4}">` +
-      (b.changed ? `<div class="chg">Изменено: ${esc(b.changed)}</div>` : "") + esc(b.notes || "") +
-      (b.add_ins ? `<div class="muted">Добавки: ${esc(sugarJuice(b.add_ins))}</div>` : "") +
-      (b.recording ? ` <div><a href="index.html#${encodeURIComponent(b.recording.replace(/^recordings\//, ""))}">открыть график →</a></div>` : "") +
+      (b.changed ? `<div class="chg">${T("Изменено")}: ${esc(b.changed)}</div>` : "") + esc(b.notes || "") +
+      (b.add_ins ? `<div class="muted">${T("Добавки")}: ${esc(sugarJuice(b.add_ins))}</div>` : "") +
+      (b.recording ? ` <div><a href="plot.html#${encodeURIComponent(b.recording.replace(/^recordings\//, ""))}">${T("открыть график →")}</a></div>` : "") +
       `</td></tr>`;
   });
-  return `<table><tr><th>Дата</th>${cols.map(([h]) => `<th>${h}</th>`).join("")}<th>Вкус</th><th>Оценка</th><th></th></tr>${rows}</table>`;
+  return `<table><tr><th>${T("Дата")}</th>${cols.map(([h]) => `<th>${T(h)}</th>`).join("")}<th>${T("Вкус")}</th><th>${T("Оценка")}</th><th></th></tr>${rows}</table>`;
 }
 
 function lotView(id, tab) {
@@ -335,28 +379,28 @@ function lotView(id, tab) {
   const n = brewsOf(id).length;
   const first = brewsOf(id).map(b => b.date).sort()[0];
   const facts = [["Обжарщик", l.roaster], ["Происхождение", l.origin], ["Обработка", l.process], ["Обжарка", l.roast], ["Ноты", l.descriptors]]
-    .filter(([, v]) => v).map(([k, v]) => `<span><b>${k}</b>${esc(v)}</span>`).join("");
-  const about = [l.verdict && `<p><b>Моя оценка лота.</b> ${esc(l.verdict)}</p>`, l.about && `<p>${esc(l.about)}</p>`,
-    l.roaster_recipe && `<p><b>Рецепт обжарщика.</b> ${esc(l.roaster_recipe)}</p>`,
-    l.components && `<p><b>Состав.</b> ${l.components.map(c => esc(`${c.name} (${c.process}, ${c.altitude_m} м, SCA ${c.sca})`)).join("; ")}</p>`,
+    .filter(([, v]) => v).map(([k, v]) => `<span><b>${T(k)}</b>${esc(v)}</span>`).join("");
+  const about = [l.verdict && `<p><b>${T("Моя оценка лота.")}</b> ${esc(l.verdict)}</p>`, l.about && `<p>${esc(l.about)}</p>`,
+    l.roaster_recipe && `<p><b>${T("Рецепт обжарщика.")}</b> ${esc(l.roaster_recipe)}</p>`,
+    l.components && `<p><b>${T("Состав.")}</b> ${l.components.map(c => esc(`${c.name} (${c.process}, ${c.altitude_m} ${T("м")}, SCA ${c.sca})`)).join("; ")}</p>`,
     l.sources && `<p>${l.sources.map(u => `<a href="${esc(u)}">${esc(u)}</a>`).join(" · ")}</p>`].filter(Boolean).join("");
   const tabs = ms.map(x => { const mk = ((l.methods || {})[x] || {}).mark || "";
-    return `<button class="${x === m ? "on" : ""}" data-m="${x}">${METHOD[x]}<span class="mark">${esc(mk)}</span> <span class="muted">${brewsOf(id, x).length}</span></button>`; }).join("");
+    return `<button class="${x === m ? "on" : ""}" data-m="${x}">${M(x)}<span class="mark">${esc(mk)}</span> <span class="muted">${brewsOf(id, x).length}</span></button>`; }).join("");
   let body = "";
   if (m) {
     const mt = ((l.methods || {})[m] || {}).text;
     const hist = recipes(id, m).slice(0, -1).reverse();
     const notes = (S.notes[id + "|" + m] || []).slice().sort((a, b) => (b.date || "9").localeCompare(a.date || "9"));
     body = (mt ? `<p class="muted" style="margin-top:0">${esc(mt)}</p>` : "") +
-      `<h2>Рецепт на следующий раз</h2>${recipeCard(recipes(id, m).slice(-1)[0])}` +
-      `<h2>Варки <span class="muted">· нажми на строку, чтобы прочитать</span></h2>${brewTable(id, m)}` +
-      (notes.length ? `<details><summary>Выводы (${notes.length})</summary><ul>${notes.map(x => `<li>${x.date ? `<span class="d">${dmy(x.date)}</span>` : ""}${esc(x.text)}</li>`).join("")}</ul></details>` : "") +
-      (hist.length ? `<details><summary>История рецепта (${hist.length})</summary><ul>${hist.map(x => `<li><span class="d">${dmy(x.date)}</span>${esc(x.text)}</li>`).join("")}</ul></details>` : "");
+      `<h2>${T("Рецепт на следующий раз")}</h2>${recipeCard(recipes(id, m).slice(-1)[0])}` +
+      `<h2>${T("Варки")} <span class="muted">${T("· нажми на строку, чтобы прочитать")}</span></h2>${brewTable(id, m)}` +
+      (notes.length ? `<details><summary>${T("Выводы")} (${notes.length})</summary><ul>${notes.map(x => `<li>${x.date ? `<span class="d">${dmy(x.date)}</span>` : ""}${esc(x.text)}</li>`).join("")}</ul></details>` : "") +
+      (hist.length ? `<details><summary>${T("История рецепта")} (${hist.length})</summary><ul>${hist.map(x => `<li><span class="d">${dmy(x.date)}</span>${esc(x.text)}</li>`).join("")}</ul></details>` : "");
   }
   document.getElementById("main").innerHTML =
-    `<h1>${esc(l.name)}${l.in_stock ? "" : ' <span class="tag">закончился</span>'}</h1>` +
-    `<div class="sub">${n} варок${first ? `, ${dmy(first)} – ${dmy(lastDate(id))}` : ""}</div><div class="facts">${facts}</div>` +
-    (about ? `<details><summary>О лоте</summary>${about}</details>` : "") +
+    `<h1>${esc(l.name)}${l.in_stock ? "" : ` <span class="tag">${T("закончился")}</span>`}</h1>` +
+    `<div class="sub">${n} ${plural(n, "варка", "варки", "варок", "brew", "brews")}${first ? `, ${dmy(first)} – ${dmy(lastDate(id))}` : ""}</div><div class="facts">${facts}</div>` +
+    (about ? `<details><summary>${T("О лоте")}</summary>${about}</details>` : "") +
     `<div class="tabs">${tabs}</div>${body}`;
   document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { location.hash = `lot/${id}/${b.dataset.m}`; });
   document.querySelectorAll("tr.b").forEach(tr => tr.onclick = () => {
@@ -368,35 +412,35 @@ function lotView(id, tab) {
 function now() {
   nav("now");
   const card = (title, value, v) => `<div class="card"><div class="k muted" style="font-size:13px">${title}</div><div style="font-size:22px;font-weight:600">${esc(value)}</div>` +
-    `<div class="muted" style="font-size:14px">${METHOD[v.method] || ""}, ${esc((S.lots[v.lot] || {}).name || "")}, ${dmy(v.date)}</div></div>`;
+    `<div class="muted" style="font-size:14px">${v.method ? M(v.method) : ""}, ${esc((S.lots[v.lot] || {}).name || "")}, ${dmy(v.date)}</div></div>`;
   // the latest brew that matches: by date, on the same date the later line
   const latest = ok => S.brews.reduce((a, b) => ok(b) && (!a || b.date >= a.date) ? b : a, null);
   const mach = latest(b => b.machine), kettle = latest(b => b.method === "v60" && b.temp_c != null);
   const ground = g => S.brews.filter(b => b.grinder === g).reduce((a, b) => a + dose(b), 0);
   const since = S.brews.length ? dmy(S.brews[0].date) : "";
   const gr = Object.entries(S.grinders).map(([g, v]) => card(GRINDER[g] || g, v.grind, v).replace(/<\/div>$/,
-    `<div class="muted" style="font-size:14px;margin-top:4px">смолото ${grams(ground(g))} с ${since}</div></div>`)).join("") +
-    (mach ? card("Машина: t° · поток · пред+пауза · extr", `${mach.temp_c ?? "?"}° · ${k2(mach.machine)}`, mach) : "") +
-    (kettle ? card("Чайник (V60)", `${kettle.temp_c} °C`, kettle) : "");
+    `<div class="muted" style="font-size:14px;margin-top:4px">${T("смолото")} ${grams(ground(g))} ${T("с")} ${since}</div></div>`)).join("") +
+    (mach ? card(T("Машина: t° · поток · пред+пауза · extr"), `${mach.temp_c ?? "?"}° · ${k2(mach.machine)}`, mach) : "") +
+    (kettle ? card(T("Чайник (V60)"), `${kettle.temp_c} °C`, kettle) : "");
   const rows = Object.values(S.lots).filter(l => l.in_stock).sort(byUse).flatMap(l =>
     methodsOf(l.id).map((m, i) => {
       const r = recipes(l.id, m).slice(-1)[0], p = (r || {}).params || {};
       const short = RFIELDS.map(([k, fn]) => fn(p)).filter(Boolean).slice(0, 5).join(" · ") || (r ? esc(r.text).slice(0, 90) + "…" : "");
       const last = brewsOf(l.id, m).slice(-1)[0];
       const mk = ((l.methods || {})[m] || {}).mark || "";
-      return `<tr><td>${i ? "" : `<a href="#lot/${l.id}">${esc(l.name)}</a>`}</td><td><a href="#lot/${l.id}/${m}">${METHOD[m]}</a><span class="mark">${esc(mk)}</span></td>` +
-        `<td>${esc(short)}</td><td>${last ? dmy(last.date) : '<span class="muted">не варил</span>'}</td><td>${last ? scoreTag((last.taste || {}).score) : ""}</td></tr>`;
+      return `<tr><td>${i ? "" : `<a href="#lot/${l.id}">${esc(l.name)}</a>`}</td><td><a href="#lot/${l.id}/${m}">${M(m)}</a><span class="mark">${esc(mk)}</span></td>` +
+        `<td>${esc(short)}</td><td>${last ? dmy(last.date) : `<span class="muted">${T("не варил")}</span>`}</td><td>${last ? scoreTag((last.taste || {}).score) : ""}</td></tr>`;
     })).join("");
   const total = S.brews.reduce((a, b) => a + dose(b), 0);
   document.getElementById("main").innerHTML =
-    `<h1>Дашборд</h1><div class="sub">журнал на ${dmy(S.today)} · ${S.brews.length} ${plural(S.brews.length, "варка", "варки", "варок")} · ` +
-    `${Object.keys(S.lots).length} ${plural(Object.keys(S.lots).length, "лот", "лота", "лотов")} · ${grams(total)} кофе смолото · ${litres(S.brews.reduce((a, b) => a + liquid(b), 0))} выпито</div>` +
+    `<h1>${T("Дашборд")}</h1><div class="sub">${T("журнал на")} ${dmy(S.today)} · ${S.brews.length} ${plural(S.brews.length, "варка", "варки", "варок", "brew", "brews")} · ` +
+    `${Object.keys(S.lots).length} ${plural(Object.keys(S.lots).length, "лот", "лота", "лотов", "lot", "lots")} · ${grams(total)} ${T("кофе смолото")} · ${litres(S.brews.reduce((a, b) => a + liquid(b), 0))} ${T("выпито")}</div>` +
     `<div class="stat">` +
-    `<div class="ctl"><label>Период <select id="per">${PERIODS.map(([v, t]) => `<option value="${v}"${v === CH.per ? " selected" : ""}>${t}</option>`).join("")}</select></label>` +
-    `<label>Шаг <select id="step">${STEPS.map(([v, t]) => `<option value="${v}"${v === CH.step ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>` +
+    `<div class="ctl"><label>${T("Период")} <select id="per">${PERIODS.map(([v, t]) => `<option value="${v}"${v === CH.per ? " selected" : ""}>${T(t)}</option>`).join("")}</select></label>` +
+    `<label>${T("Шаг")} <select id="step">${STEPS.map(([v, t]) => `<option value="${v}"${v === CH.step ? " selected" : ""}>${T(t)}</option>`).join("")}</select></label></div>` +
     `<div id="tiles" class="tiles"></div><div id="chart" class="chart"></div><div id="tip" class="tip" hidden></div></div>` +
-    `<h2>Как стоит техника</h2><div class="grind">${gr}</div>` +
-    `<h2>В наличии: рецепт на следующий раз</h2><table class="now"><tr><th>Лот</th><th>Метод</th><th>Рецепт</th><th>Последняя</th><th>Оценка</th></tr>${rows}</table>`;
+    `<h2>${T("Как стоит техника")}</h2><div class="grind">${gr}</div>` +
+    `<h2>${T("В наличии: рецепт на следующий раз")}</h2><table class="now"><tr><th>${T("Лот")}</th><th>${T("Метод")}</th><th>${T("Рецепт")}</th><th>${T("Последняя")}</th><th>${T("Оценка")}</th></tr>${rows}</table>`;
   document.getElementById("per").onchange = e => { CH.per = e.target.value; chart(); };
   document.getElementById("step").onchange = e => { CH.step = e.target.value; chart(); };
   chart();
@@ -406,7 +450,6 @@ function now() {
 const PERIODS = [["14", "2 недели"], ["30", "месяц"], ["90", "3 месяца"], ["365", "год"], ["all", "всё время"]];
 const STEPS = [["day", "по дням"], ["week", "по неделям"], ["month", "по месяцам"]];
 const CH = {per: "14", step: "day"};
-const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
 const dose = b => { const d = b.dose_g; return Array.isArray(d) ? (d[0] + d[d.length - 1]) / 2 : (+d || 0); };
 // what ended up in the cup, ml (1 g = 1 ml): espresso output, V60 cup (or water minus ≈2.5 g per g of coffee left in the grounds), dzezva water, mokka output
 const liquid = b => {
@@ -415,18 +458,19 @@ const liquid = b => {
   if (b.method === "v60") return b.cup_g ?? (b.water_g ? Math.max(0, b.water_g - 2.5 * dose(b)) : 0);
   return b.yield_ml ?? b.water_ml ?? b.water_g ?? 0;
 };
-const litres = ml => ml >= 1000 ? `${num((ml / 1000).toFixed(1))} л` : `${Math.round(ml)} мл`;
-const grams = g => g >= 1000 ? `${num((g / 1000).toFixed(2))} кг` : `${Math.round(g)} г`;
+const litres = ml => ml >= 1000 ? `${num((ml / 1000).toFixed(1))} ${T("л")}` : `${Math.round(ml)} ${T("мл")}`;
+const grams = g => g >= 1000 ? `${num((g / 1000).toFixed(2))} ${T("кг")}` : `${Math.round(g)} ${T("г")}`;
 const iso = d => d.toISOString().slice(0, 10);
 const day0 = s => new Date(s + "T00:00:00Z");
-const MON = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const MON = {ru: ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]};
 function binKey(d, step) {  // d: Date (UTC midnight)
   if (step === "month") return iso(d).slice(0, 7);
   if (step === "week") { const x = new Date(d); x.setUTCDate(x.getUTCDate() - (x.getUTCDay() + 6) % 7); return iso(x); }
   return iso(d);
 }
 function binLabel(k, step) {
-  if (step === "month") return `${MON[+k.slice(5, 7) - 1]} ${k.slice(2, 4)}`;
+  if (step === "month") return `${MON[LANG][+k.slice(5, 7) - 1]} ${k.slice(2, 4)}`;
   return `${k.slice(8, 10)}.${k.slice(5, 7)}`;
 }
 function chart() {
@@ -445,22 +489,22 @@ function chart() {
   const g = inPer.reduce((a, b) => a + dose(b), 0);
   document.getElementById("tiles").innerHTML = [
     ["Порций за период", inPer.length], ["Кофе за период", grams(g)], ["Выпито за период", litres(inPer.reduce((a, b) => a + liquid(b), 0))],
-    ["В среднем в день", num((inPer.length / days).toFixed(1)) + " порц."],
-    ["Всего порций", S.brews.length]].map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+    ["В среднем в день", num((inPer.length / days).toFixed(1)) + " " + T("порц.")],
+    ["Всего порций", S.brews.length]].map(([k, v]) => `<div class="tile"><div class="k">${T(k)}</div><div class="v">${v}</div></div>`).join("");
   const keys = [...bins.keys()], vals = keys.map(k => bins.get(k).length);
-  const W = Math.max(document.getElementById("chart").clientWidth, 400), H = 190, L = 28, B = 24, T = 18;
+  const W = Math.max(document.getElementById("chart").clientWidth, 400), H = 190, L = 28, B = 24, TOP = 18;
   const max = Math.max(2, ...vals), band = (W - L) / keys.length, bw = Math.min(24, band * 0.7);
-  const y = v => T + (H - T - B) * (1 - v / max);
+  const y = v => TOP + (H - TOP - B) * (1 - v / max);
   const ticks = [...new Set([0, Math.round(max / 2), max])];
   const every = Math.ceil(keys.length / Math.floor((W - L) / 46));
-  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="Порции ${STEPS.find(x => x[0] === CH.step)[1]}">`;
+  let svg = `<svg width="${W}" height="${H}" role="img" aria-label="${T("Порции")} ${T(STEPS.find(x => x[0] === CH.step)[1])}">`;
   ticks.forEach(t => svg += `<line x1="${L}" x2="${W}" y1="${y(t)}" y2="${y(t)}" class="grid"/><text x="${L - 6}" y="${y(t) + 4}" class="ax" text-anchor="end">${t}</text>`);
   keys.forEach((k, i) => {
     const v = vals[i], x = L + band * i + (band - bw) / 2, top = y(v), h = H - B - top;
     if (v) svg += `<path d="M${x},${H - B} V${top + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${H - B} Z" class="bar"/>`;
     if (v && keys.length <= 31) svg += `<text x="${x + bw / 2}" y="${top - 5}" class="cap" text-anchor="middle">${v}</text>`;
     if (i % every === 0) svg += `<text x="${x + bw / 2}" y="${H - 6}" class="ax" text-anchor="middle">${binLabel(k, CH.step)}</text>`;
-    svg += `<rect x="${L + band * i}" y="${T}" width="${band}" height="${H - T - B}" class="hit" data-i="${i}" tabindex="0"/>`;
+    svg += `<rect x="${L + band * i}" y="${TOP}" width="${band}" height="${H - TOP - B}" class="hit" data-i="${i}" tabindex="0"/>`;
   });
   svg += `<line x1="${L}" x2="${W}" y1="${H - B}" y2="${H - B}" class="base"/></svg>`;
   const el = document.getElementById("chart");
@@ -471,10 +515,10 @@ function chart() {
     const by = ORDER.concat("other").map(m => [m, bs.filter(b => b.method === m).length]).filter(([, n]) => n);
     tip.replaceChildren();
     const head = document.createElement("div"); head.className = "tv";
-    head.textContent = `${bs.length} ${plural(bs.length, "порция", "порции", "порций")} · ${grams(bs.reduce((a, b) => a + dose(b), 0))} кофе · ${litres(bs.reduce((a, b) => a + liquid(b), 0))}`;
+    head.textContent = `${bs.length} ${plural(bs.length, "порция", "порции", "порций", "serving", "servings")} · ${grams(bs.reduce((a, b) => a + dose(b), 0))} ${T("кофе")} · ${litres(bs.reduce((a, b) => a + liquid(b), 0))}`;
     const sub = document.createElement("div"); sub.className = "muted";
-    sub.textContent = (CH.step === "day" ? dmy(keys[i]) : CH.step === "week" ? "неделя с " + dmy(keys[i]) : binLabel(keys[i], "month")) +
-      (by.length ? " · " + by.map(([m, n]) => `${METHOD[m] || "другое"} ${n}`).join(", ") : "");
+    sub.textContent = (CH.step === "day" ? dmy(keys[i]) : CH.step === "week" ? T("неделя с") + " " + dmy(keys[i]) : binLabel(keys[i], "month")) +
+      (by.length ? " · " + by.map(([m, n]) => `${M(m)} ${n}`).join(", ") : "");
     tip.append(head, sub); tip.hidden = false;
     const box = el.getBoundingClientRect(), rr = r.getBoundingClientRect();
     tip.style.left = Math.min(rr.left - box.left + rr.width / 2, box.width - 200) + "px";
@@ -487,15 +531,15 @@ function chart() {
 
 function waterView() {
   nav("water");
-  const rows = Object.values(S.waters).map(w => `<tr><td>${esc(w.name)}${w.in_stock ? "" : ' <span class="tag">нет</span>'}</td>` +
+  const rows = Object.values(S.waters).map(w => `<tr><td>${esc(w.name)}${w.in_stock ? "" : ` <span class="tag">${T("нет")}</span>`}</td>` +
     `<td>${num(w.minerals_mg_l)}</td><td>${num(w.hardness)}</td><td>${num(w.alkalinity)}</td><td class="wrap">${esc(w.notes)}</td></tr>`).join("");
-  document.getElementById("main").innerHTML = `<h1>Вода</h1><div class="sub">мг/л; жёсткость и щёлочность как CaCO₃. Ориентир SCA: минералы ≈150, жёсткость ≈68, щёлочность ≈40</div>` +
-    `<table style="margin-top:14px"><tr><th>Вода</th><th>Минералы</th><th>Жёсткость</th><th>Щёлочность</th><th></th></tr>${rows}</table>`;
+  document.getElementById("main").innerHTML = `<h1>${T("Вода")}</h1><div class="sub">${T("мг/л; жёсткость и щёлочность как CaCO₃. Ориентир SCA: минералы ≈150, жёсткость ≈68, щёлочность ≈40")}</div>` +
+    `<table style="margin-top:14px"><tr><th>${T("Вода")}</th><th>${T("Минералы")}</th><th>${T("Жёсткость")}</th><th>${T("Щёлочность")}</th><th></th></tr>${rows}</table>`;
 }
 
 function toolsView() {
   nav("tools");
-  document.getElementById("main").innerHTML = `<div class="doc">${S.equipment}</div>`;
+  document.getElementById("main").innerHTML = (LANG === "en" ? `<p class="muted">${T("Текст справочника на русском.")}</p>` : "") + `<div class="doc">${S.equipment}</div>`;
 }
 
 function route(top = true) {
@@ -504,6 +548,7 @@ function route(top = true) {
   if (top) window.scrollTo(0, 0);
 }
 window.onhashchange = () => route();
+document.documentElement.lang = LANG;
 route();
 // served by `coffee serve`: follow the journal, redraw in place when it changes
 if (location.protocol.startsWith("http")) setInterval(async () => {

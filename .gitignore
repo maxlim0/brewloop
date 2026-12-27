@@ -8,3 +8,4 @@ CLAUDE.local.md
 # firmware/fetch_latest.sh downloads them
 firmware/**/*.zip
 firmware/new/
+_site/

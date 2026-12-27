@@ -180,7 +180,14 @@ uv run coffee serve                # http://127.0.0.1:8765, redraws by itself wh
 uv run coffee report -o page.html  # the same page as one offline file
 ```
 
-`coffee serve` only reads files, so it runs next to `coffee record` without touching the devices. The page:
+`coffee serve` only reads files, so it runs next to `coffee record` without touching the devices. The interface is in
+Russian and English (switch at the top left, or `?lang=en` in the address); what the person wrote stays as written.
+
+![Journal: dashboard with servings per day, grinders and the next recipes](docs/img/journal-dashboard.png)
+
+![Journal: one lot, its recipe for the next V60 and every brew](docs/img/journal-lot.png)
+
+The page:
 
 - **Dashboard**: totals (servings, grams of coffee ground, litres drunk), a bar chart of servings per day, week
   or month over a chosen period; where each grinder stands and how much it has ground, the machine's last
