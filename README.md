@@ -87,6 +87,18 @@ the cup lifted and the machine's lid put under the spout for the last drips.
 | Машина пошла. / Таймер. / Насос стоп. | machine started; scale timer started; pump stopped |
 | 24, снимай чашку. / Сок, 112 грамм. | 24 g, take the cup; juice 112 g |
 
+No hardware is needed to look around: after `uv sync`, `uv run coffee plot` opens the viewer on every recording
+in this repository.
+
+## Compared with Beanconqueror
+
+[Beanconqueror](https://beanconqueror.com/) is the mature open-source brew journal for iOS and Android: beans,
+grinders, water, ratings, and live charts from many Bluetooth scales (BOOKOO included), pressure sensors,
+thermometers and a refractometer, with brew by weight on the machines it supports. For logging brews on a phone, use
+it. This project is a different thing: a lab on a computer. It records the whole session, from weighing the beans to
+lifting the cup, labels every event in it, learns to recognize those events from the scale alone, speaks a voice
+guide, and keeps the labeled recordings open. It also drives the iKape K2 Pro, which Beanconqueror does not support.
+
 ## Install and run (uv: macOS / Linux / Windows)
 
 ```sh
