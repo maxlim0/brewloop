@@ -146,3 +146,11 @@ pause, minus 1.5 s so the scale takes the command in time), so the owner presses
 timer at +24.4 s, first drop at +28.3 s; the owner liked it and wants no adjustment (shot times are compared from
 the first drop). The guide's "Таймер." follows the scale timer as before.
 
+
+## Hints from outside
+
+`~/.cache/coffee/say.txt`: whole lines appended to it while a guide runs are spoken in turn with the guide's own
+phrases (both guides), so a hint never overlaps a phrase (a separate `say` did on 27-12 and both were lost). Lines
+already in the file when the guide starts are not spoken. The owner allows experiments with mid-brew hints: only
+ones that help (something changed against the recipe, a step at risk), not chatter; he says afterwards whether a
+hint was useful.

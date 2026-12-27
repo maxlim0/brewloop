@@ -350,6 +350,7 @@ def live(a):
             break
         time.sleep(0.3)
     print("following", path, flush=True)
+    hints = P.Hints()
     g = EspressoGuide(model(flow, a.dose), a.dose, a.grind, a.stop_at, a.yield_g, a.sugar, a.juice, out=out)
     g.grind_now = a.grind_now
     with open(path) as f:
@@ -361,6 +362,7 @@ def live(a):
                     quiet[0] = False
                     out("Система на связи." + (" " + g.k2_text if g.k2_text else "") +
                         (" " + g.scale_text() if g.scale_said and not g.beans_off else ""))
+                hints.poll(out)
                 f.seek(pos)
                 time.sleep(0.1)
                 continue

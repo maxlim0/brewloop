@@ -543,6 +543,36 @@ def evaluate():
           f"tare {total['tare_found']}/{total['tare_labels']}")
 
 
+HINTS = Path.home() / ".cache" / "coffee" / "say.txt"  # lines appended here are spoken in turn with the guide
+
+
+class Hints:
+    """Extra phrases from outside (a hint mid-brew) go through the guide's own queue, so they never overlap it."""
+
+    def __init__(self, path=HINTS):
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.pos = path.stat().st_size if path.exists() else 0  # old lines are not spoken
+
+    def poll(self, say):
+        if not self.path.exists():
+            return
+        size = self.path.stat().st_size
+        if size < self.pos:
+            self.pos = 0
+        if size == self.pos:
+            return
+        with open(self.path) as f:
+            f.seek(self.pos)
+            text = f.read()
+        if not text.endswith("\n"):
+            return  # wait for the whole line
+        self.pos = size
+        for line in text.splitlines():
+            if line.strip():
+                say(line.strip())
+
+
 def live(a):
     flow = json.loads(FLOW.read_text()) if FLOW.exists() else build_flow(v60_files())
     q = queue.Queue()
@@ -574,6 +604,7 @@ def live(a):
                 break
             time.sleep(0.3)
     print("following", path, flush=True)
+    hints = Hints()
     guide = None
     with open(path) as f:
         while True:
@@ -585,6 +616,7 @@ def live(a):
                     if guide:
                         out("Система на связи." + (" " + guide.scale_text()
                                                    if getattr(guide, "scale_said", False) and guide.cur == "start" else ""))
+                hints.poll(out)
                 f.seek(pos)
                 time.sleep(0.1)
                 continue
