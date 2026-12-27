@@ -4561,7 +4561,7 @@
 {"type": "label", "event": "drip_tail", "t0": 370.88, "t1": 397.4, "g_to": 23.8, "s_from_drop": [9.5, 36.1], "note": "guide said '24, снимай чашку' at ~392 (23.4 on the stand)"}
 {"type": "label", "event": "bump", "t0": 397.5, "t1": 397.9, "note": "hand on the cup before lifting"}
 {"type": "label", "event": "cup_off", "t0": 398.0, "t1": 398.8, "note": "cup lifted from the stand (stand zero shifted); shot from the free scale: cup+sugar+shot 226.0 at 429.8 -> shot ≈26.0 g (stand read 23.8)"}
-{"type": "label", "event": "bump", "t0": 399.4, "t1": 403.6}
+{"type": "label", "event": "catch_cup_on", "t0": 399.4, "t1": 399.8, "g": 23.4, "note": "owner: the machine's plastic lid-cup put under the spout after the shot cup was lifted (-188.1 -> -164.7); spikes to 403.6 from the hand, then the scale is pulled out with it"}
 {"type": "label", "event": "scale_moved", "t0": 404.1, "t1": 408.8, "note": "scale pulled out from under the machine, settles -193.0"}
 {"type": "label", "event": "cup_on", "t0": 429.3, "t1": 429.8, "g": 226.0, "item": "cup-main-white-200", "note": "cup with sugar and the shot back on the free scale (stirred off the scale or not at all)"}
 {"type": "label", "event": "tare", "t0": 431.0, "t1": 431.2}
