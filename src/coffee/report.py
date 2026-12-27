@@ -103,7 +103,7 @@ details ul { margin: 8px 0; padding-left: 20px; } details li { margin: 5px 0; ma
 .facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 13px; }
 .facts span b { font-weight: 500; color: var(--muted); margin-right: 4px; }
 .now td { white-space: normal; }
-.grind { display: flex; gap: 12px; margin: 6px 0 4px; } .grind .card { padding: 8px 14px; }
+.grind { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 4px; } .grind .card { padding: 8px 14px; }
 @media (max-width: 800px) { .app { grid-template-columns: 1fr; } nav { position: static; height: auto; } main { padding: 16px; } }
 </style>
 </head>
@@ -242,9 +242,14 @@ function lotView(id, tab) {
 
 function now() {
   nav("now");
-  const gr = Object.entries(S.grinders).map(([g, v]) =>
-    `<div class="card"><div class="k muted" style="font-size:11px">${GRINDER[g] || g}</div><div style="font-size:20px;font-weight:600">${v.grind}</div>` +
-    `<div class="muted" style="font-size:12px">${METHOD[v.method] || ""}, ${esc((S.lots[v.lot] || {}).name || "")}, ${dmy(v.date)}</div></div>`).join("");
+  const card = (title, value, v) => `<div class="card"><div class="k muted" style="font-size:11px">${title}</div><div style="font-size:20px;font-weight:600">${esc(value)}</div>` +
+    `<div class="muted" style="font-size:12px">${METHOD[v.method] || ""}, ${esc((S.lots[v.lot] || {}).name || "")}, ${dmy(v.date)}</div></div>`;
+  // the latest brew that matches: by date, on the same date the later line
+  const latest = ok => S.brews.reduce((a, b) => ok(b) && (!a || b.date >= a.date) ? b : a, null);
+  const mach = latest(b => b.machine), kettle = latest(b => b.method === "v60" && b.temp_c != null);
+  const gr = Object.entries(S.grinders).map(([g, v]) => card(GRINDER[g] || g, v.grind, v)).join("") +
+    (mach ? card("Машина: t° · поток · пред+пауза · extr", `${mach.temp_c ?? "?"}° · ${k2(mach.machine)}`, mach) : "") +
+    (kettle ? card("Чайник (V60)", `${kettle.temp_c} °C`, kettle) : "");
   const rows = Object.values(S.lots).filter(l => l.in_stock).sort((a, b) => lastDate(b.id).localeCompare(lastDate(a.id))).flatMap(l =>
     methodsOf(l.id).map((m, i) => {
       const r = recipes(l.id, m).slice(-1)[0], p = (r || {}).params || {};
@@ -256,7 +261,7 @@ function now() {
     })).join("");
   document.getElementById("main").innerHTML =
     `<h1>Сейчас</h1><div class="sub">журнал на ${dmy(S.today)} · ${S.brews.length} варок · ${Object.keys(S.lots).length} лотов</div>` +
-    `<h2>Кофемолки</h2><div class="grind">${gr}</div>` +
+    `<h2>Как стоит техника</h2><div class="grind">${gr}</div>` +
     `<h2>В наличии: рецепт на следующий раз</h2><table class="now"><tr><th>Лот</th><th>Метод</th><th>Рецепт</th><th>Последняя</th><th>Оценка</th></tr>${rows}</table>`;
 }
 

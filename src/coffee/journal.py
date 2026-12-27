@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 DEFAULT = Path("data/journal.jsonl")
-METHODS = {"v60", "espresso", "dzezva", "mokka"}
+METHODS = {"v60", "espresso", "dzezva", "mokka", "other"}
 GRINDERS = {"comandante", "j-ultra"}
 TASTE = {"acidity", "bitterness", "sweetness", "body", "score"}
 REQUIRED = {
@@ -106,7 +106,7 @@ class State:
 
     def methods_of(self, lot: str) -> list[str]:
         seen = [m for (l, m) in self.recipes if l == lot] + [b["method"] for b in self.brews_of(lot)]
-        order = ["v60", "espresso", "dzezva", "mokka"]
+        order = ["v60", "espresso", "dzezva", "mokka", "other"]
         return sorted(set(seen), key=order.index)
 
 
