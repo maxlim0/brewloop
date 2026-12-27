@@ -7,7 +7,8 @@ reading the file to the end gives (`src/coffee/journal.py`).
 
 - `uv run coffee journal check`: broken records and references (unknown lot, water, method, grinder,
   duplicate brew id, a recipe pointing to a brew that is not earlier, a recording that does not exist).
-- `uv run coffee report`: one HTML page for people, next to the brew viewer, with links from brews to
+- `uv run coffee serve`: the page live at http://127.0.0.1:8765, read from the journal on every request and
+  redrawn when the file changes. `uv run coffee report` writes the same page to a file: one HTML page for people, next to the brew viewer, with links from brews to
   their recordings.
 
 Field names are English. Text fields (`notes`, `text`, `changed`, `about` …) are in whatever language

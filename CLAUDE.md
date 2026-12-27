@@ -13,7 +13,7 @@ Hub for coffee devices over BLE (bleak): one command, `coffee`, with a BOOKOO Th
 - `src/coffee/devices/bookoo/` (kind `scale`) and `devices/k2/` (kind `machine`): `protocol.py` packets, `cli.py` own commands, `follow.py` its part in a recording (JSONL line format in the docstring). The scale is the main device; the machine is optional next to it.
 - Recording options of a device are named `--<kind>-<option>`, default None; the JSONL line types stay as they are, old recordings must keep opening.
 - `docs/protocol-notes.md`: what was verified on hardware (V3.1.0 and V4.0.5), including undocumented packets.
-- `data/journal.jsonl` + `src/coffee/journal.py` + `src/coffee/report.py`: the brew journal (lots, water, brews, recipe for the next brew, findings), format in `docs/journal.md`. `coffee journal check` after every edit; `coffee report` builds the page for people.
+- `data/journal.jsonl` + `src/coffee/journal.py` + `src/coffee/report.py`: the brew journal (lots, water, brews, recipe for the next brew, findings), format in `docs/journal.md`. `coffee journal check` after every edit; `coffee serve` shows it live for people at http://127.0.0.1:8765 (`coffee report` writes the same page to a file).
 - `docs/labeling.md`: labeling standard for recordings (fields, event vocabulary, minimum set).
 - `docs/equipment.md`: the owner's grinders, drippers, cups, kettle, scales and the K2 Pro: numbers and how settings work (for recipes).
 - `docs/voice.md` + `experiments/predictor/`: V60 voice guide experiment (next step predicted from labeled brews; after labeling a V60 run `predict.py flow`).
@@ -56,7 +56,7 @@ After a brew, unasked
 1. Label the recording (`docs/labeling.md`, English). Never show an unlabeled graph; ask about anything unclear on the curve.
 2. Summarise the key points, not every point: dose, first drop, output at control seconds (espresso 10/15/20/25/30 s from the first drop; V60 at each pour), flow, pump stop, drip-through, cup and ratio.
 3. Taste and score only in the owner's words. Drinks with milk or juice: do not ask about taste, record the process only.
-4. Append to the journal: the brew, the recipe for the next one, a finding if there is one; `reference: false` for a brew that must not guide the next recipe; a lot finished → `in_stock: false`. Then `coffee journal check`, `uv run coffee report --no-open` (the page is a static file: rebuilt in place, the owner just reloads it), commit and push (with the recording and labels).
+4. Append to the journal: the brew, the recipe for the next one, a finding if there is one; `reference: false` for a brew that must not guide the next recipe; a lot finished → `in_stock: false`. Then `coffee journal check`, the page `coffee serve` (http://127.0.0.1:8765) follows the journal by itself; if it is not running, start it in the background, commit and push (with the recording and labels).
 
 ## Rules
 - Public repository: nothing that narrows down where the owner lives beyond the country (no shop names, cities, addresses, water utility or water source well, delivery details). Taste verdicts are fine.

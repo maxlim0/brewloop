@@ -80,8 +80,14 @@ def payload(s: J.State, root: Path | None = None) -> dict:
     return d
 
 
-def build(s: J.State, root: Path | None = None) -> str:
-    data = json.dumps(payload(s, root), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+def stamp(path: Path) -> str:
+    """Changes when the journal or the equipment page changes."""
+    files = [path, path.resolve().parent.parent / "docs" / "equipment.md"]
+    return "-".join(str(f.stat().st_mtime_ns) for f in files if f.exists())
+
+
+def build(s: J.State, root: Path | None = None, st: str = "") -> str:
+    data = json.dumps({**payload(s, root), "stamp": st}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     return TEMPLATE.replace("__DATA__", data)
 
 
@@ -93,7 +99,7 @@ def report(path: Path, out: Path | None, open_browser: bool) -> Path:
     if out is None:
         out = Path(tempfile.gettempdir()) / "coffee-plots" / "report.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(build(J.state(recs), root))
+    out.write_text(build(J.state(recs), root, stamp(path)))
     if (root / "recordings").is_dir():  # the viewer the brew links point to, next to the report
         recs_w = collect(root / "recordings")
         if recs_w:
@@ -102,6 +108,52 @@ def report(path: Path, out: Path | None, open_browser: bool) -> Path:
     if open_browser:
         webbrowser.open(out.resolve().as_uri())
     return out
+
+
+def serve(path: Path, port: int, open_browser: bool) -> None:
+    """The report and the brew viewer over http://127.0.0.1:<port>, read from the journal on every request;
+    the page polls data.json and redraws itself when the journal changes. Nothing is written to disk."""
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    root = path.resolve().parent.parent
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            route = self.path.split("?")[0].split("#")[0]
+            try:
+                if route in ("/", "/report.html"):
+                    body, kind = build(J.state(J.load(path)), root, stamp(path)), "text/html"
+                elif route == "/data.json":
+                    body = json.dumps({**payload(J.state(J.load(path)), root), "stamp": stamp(path)}, ensure_ascii=False)
+                    kind = "application/json"
+                elif route == "/index.html":
+                    recs_w = collect(root / "recordings")
+                    body, kind = build_html(recs_w, recs_w[0]["id"] if recs_w else ""), "text/html"
+                else:
+                    self.send_error(404)
+                    return
+            except ValueError as err:  # a broken journal line: say which, keep serving
+                body, kind = f"<pre>journal: {html.escape(str(err))}</pre>", "text/html"
+            data = body.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", kind + "; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, *args):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    url = f"http://127.0.0.1:{port}/"
+    print(f"Journal: {url} (Ctrl-C to stop)")
+    if open_browser:
+        webbrowser.open(url)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
 
 
 TEMPLATE = r"""<!DOCTYPE html>
@@ -116,17 +168,17 @@ TEMPLATE = r"""<!DOCTYPE html>
 @media (prefers-color-scheme: dark) { :root { --bg: #18181a; --bg2: #212124; --bg3: #2b2b2f; --fg: #ececec; --muted: #9a9a9a;
   --line: #2e2e32; --accent: #5b93e6; --good: #4fb06e; --bad: #e0694f; } }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 a { color: var(--accent); text-decoration: none; }
-.app { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+.app { display: grid; grid-template-columns: 290px 1fr; min-height: 100vh; }
 nav { background: var(--bg2); border-right: 1px solid var(--line); padding: 14px 10px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 nav input { width: 100%; font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); margin-bottom: 10px; }
-nav .grp { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 6px 4px; }
+nav .grp { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 6px 4px; }
 nav a { display: flex; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 6px; color: var(--fg); }
 nav a:hover { background: var(--bg3); } nav a.on { background: var(--bg3); font-weight: 600; }
-nav a .n { color: var(--muted); font-weight: normal; font-size: 12px; }
-main { padding: 22px 30px 60px; max-width: 1150px; }
-h1 { font-size: 22px; margin: 0; } h2 { font-size: 15px; margin: 26px 0 8px; }
+nav a .n { color: var(--muted); font-weight: normal; font-size: 14px; }
+main { padding: 22px 30px 60px; max-width: 1300px; }
+h1 { font-size: 26px; margin: 0; } h2 { font-size: 17px; margin: 26px 0 8px; }
 .sub { color: var(--muted); margin: 2px 0 0; }
 .muted { color: var(--muted); }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 18px 0 14px; }
@@ -135,37 +187,37 @@ h1 { font-size: 22px; margin: 0; } h2 { font-size: 15px; margin: 26px 0 8px; }
 .mark { color: var(--accent); margin-left: 3px; }
 .card { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
 .fields { display: flex; flex-wrap: wrap; gap: 8px 26px; }
-.f .k { font-size: 11px; color: var(--muted); } .f .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.rtext { margin-top: 10px; color: var(--muted); font-size: 13px; } .rtext summary { font-size: 12px; font-weight: 500; color: var(--muted); }
-.since { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
-table { border-collapse: collapse; width: 100%; font-size: 13px; }
-th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.f .k { font-size: 13px; color: var(--muted); } .f .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rtext { margin-top: 10px; color: var(--muted); font-size: 15px; } .rtext summary { font-size: 14px; font-weight: 500; color: var(--muted); }
+.since { font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 14px; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
 td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; white-space: nowrap; }
 tr.b { cursor: pointer; } tr.b:hover td { background: var(--bg2); }
 tr.open td { border-bottom: 0; background: var(--bg2); }
-tr.more td { white-space: normal; background: var(--bg2); color: var(--fg); padding: 2px 12px 12px; font-size: 13px; }
+tr.more td { white-space: normal; background: var(--bg2); color: var(--fg); padding: 2px 12px 12px; font-size: 15px; }
 tr.more .chg { color: var(--accent); margin-bottom: 4px; }
-tr.gap td { color: var(--muted); font-size: 12px; text-align: center; background: var(--bg2); padding: 4px; }
+tr.gap td { color: var(--muted); font-size: 14px; text-align: center; background: var(--bg2); padding: 4px; }
 td.wrap { white-space: normal; min-width: 160px; }
 .score { display: inline-block; min-width: 34px; text-align: center; border-radius: 10px; padding: 1px 7px; font-weight: 600; background: var(--bg3); }
 .s-hi { background: color-mix(in srgb, var(--good) 22%, transparent); } .s-lo { background: color-mix(in srgb, var(--bad) 20%, transparent); }
-.tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; margin-left: 4px; }
-details { margin-top: 16px; } summary { cursor: pointer; font-weight: 600; font-size: 15px; }
+.tag { font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; margin-left: 4px; }
+details { margin-top: 16px; } summary { cursor: pointer; font-weight: 600; font-size: 17px; }
 details ul { margin: 8px 0; padding-left: 20px; } details li { margin: 5px 0; max-width: 900px; }
 .d { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
-.facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 13px; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px; font-size: 15px; }
 .facts span b { font-weight: 500; color: var(--muted); margin-right: 4px; }
 .now td { white-space: normal; }
 .grind { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 4px; } .grind .card { padding: 8px 14px; }
-.doc { max-width: 900px; } .doc h2 { font-size: 20px; margin-top: 0; } .doc h3 { font-size: 16px; margin: 26px 0 8px; } .doc h4 { font-size: 14px; margin: 18px 0 6px; }
-.doc li { margin: 4px 0; } .doc table { margin: 8px 0 14px; } .doc code { font-size: 12px; }
+.doc { max-width: 900px; } .doc h2 { font-size: 22px; margin-top: 0; } .doc h3 { font-size: 18px; margin: 26px 0 8px; } .doc h4 { font-size: 16px; margin: 18px 0 6px; }
+.doc li { margin: 4px 0; } .doc table { margin: 8px 0 14px; } .doc code { font-size: 14px; }
 @media (max-width: 800px) { .app { grid-template-columns: 1fr; } nav { position: static; height: auto; } main { padding: 16px; } }
 </style>
 </head>
 <body>
 <div class="app"><nav id="nav"></nav><main id="main"></main></div>
 <script>
-const S = __DATA__;
+let S = __DATA__;
 const METHOD = {v60: "V60", espresso: "Эспрессо", dzezva: "Джезва", mokka: "Мока"};
 const ORDER = ["v60", "espresso", "dzezva", "mokka"];
 const GRINDER = {comandante: "Comandante", "j-ultra": "J-Ultra"};
@@ -303,8 +355,8 @@ function lotView(id, tab) {
 
 function now() {
   nav("now");
-  const card = (title, value, v) => `<div class="card"><div class="k muted" style="font-size:11px">${title}</div><div style="font-size:20px;font-weight:600">${esc(value)}</div>` +
-    `<div class="muted" style="font-size:12px">${METHOD[v.method] || ""}, ${esc((S.lots[v.lot] || {}).name || "")}, ${dmy(v.date)}</div></div>`;
+  const card = (title, value, v) => `<div class="card"><div class="k muted" style="font-size:13px">${title}</div><div style="font-size:22px;font-weight:600">${esc(value)}</div>` +
+    `<div class="muted" style="font-size:14px">${METHOD[v.method] || ""}, ${esc((S.lots[v.lot] || {}).name || "")}, ${dmy(v.date)}</div></div>`;
   // the latest brew that matches: by date, on the same date the later line
   const latest = ok => S.brews.reduce((a, b) => ok(b) && (!a || b.date >= a.date) ? b : a, null);
   const mach = latest(b => b.machine), kettle = latest(b => b.method === "v60" && b.temp_c != null);
@@ -339,13 +391,20 @@ function toolsView() {
   document.getElementById("main").innerHTML = `<div class="doc">${S.equipment}</div>`;
 }
 
-function route() {
+function route(top = true) {
   const [view, id, tab] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (view === "lot") lotView(id, tab); else if (view === "water") waterView(); else if (view === "tools") toolsView(); else now();
-  window.scrollTo(0, 0);
+  if (top) window.scrollTo(0, 0);
 }
-window.onhashchange = route;
+window.onhashchange = () => route();
 route();
+// served by `coffee serve`: follow the journal, redraw in place when it changes
+if (location.protocol.startsWith("http")) setInterval(async () => {
+  try {
+    const d = await (await fetch("data.json?" + Date.now())).json();
+    if (d.stamp !== S.stamp && !document.querySelector("nav input:focus")) { S = d; route(false); }
+  } catch (e) {}
+}, 2000);
 </script>
 </body>
 </html>

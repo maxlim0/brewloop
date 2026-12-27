@@ -5,6 +5,7 @@
   coffee record espresso --scale --machine
   coffee plot [file]               brew viewer: every recording, in the browser
   coffee report                    the journal for people: stock, next recipes, brews, findings
+  coffee serve                     the same page live on http://127.0.0.1:8765, follows the journal
   coffee journal check             check data/journal.jsonl for broken records and references
   coffee scale <action>            the scale alone: watch, info, tare, timer, mode, ...
   coffee machine <action>          the espresso machine alone: status, set, start, stop
@@ -22,7 +23,7 @@ from bleak import BleakScanner
 from .devices import DEVICES
 from . import journal
 from .plot import plot
-from .report import report
+from .report import report, serve
 from .record import record
 
 RAW = argparse.RawDescriptionHelpFormatter
@@ -76,6 +77,11 @@ def build_parser() -> argparse.ArgumentParser:
     j.add_argument("-o", "--out", help="output .html (default: a temp folder, next to the viewer)")
     j.add_argument("--no-open", action="store_true", help="do not open the browser")
 
+    v = sub.add_parser("serve", help="the journal page live in the browser: rebuilt on every request, redraws when the journal changes")
+    v.add_argument("--journal", default=str(journal.DEFAULT), help="journal file (default: %(default)s)")
+    v.add_argument("--port", type=int, default=8765)
+    v.add_argument("--no-open", action="store_true", help="do not open the browser")
+
     c = sub.add_parser("journal", help="the brew journal (data/journal.jsonl)")
     c.add_argument("action", choices=["check"])
     c.add_argument("--journal", default=str(journal.DEFAULT))
@@ -106,6 +112,8 @@ def main(argv: list[str] | None = None) -> None:
             plot(Path(a.file) if a.file else None, Path(a.out) if a.out else None, not a.no_open)
         elif a.cmd == "report":
             report(Path(a.journal), Path(a.out) if a.out else None, not a.no_open)
+        elif a.cmd == "serve":
+            serve(Path(a.journal).resolve(), a.port, not a.no_open)
         elif a.cmd == "journal":
             path = Path(a.journal)
             errs = journal.check(journal.load(path), path.resolve().parent.parent)
