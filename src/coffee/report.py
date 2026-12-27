@@ -115,9 +115,9 @@ const METHOD = {v60: "V60", espresso: "Эспрессо", dzezva: "Джезва"
 const ORDER = ["v60", "espresso", "dzezva", "mokka"];
 const GRINDER = {comandante: "Comandante", "j-ultra": "J-Ultra"};
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-const num = v => v == null ? "" : String(v).replace(".", ",");
+const num = v => v == null ? "" : Array.isArray(v) ? v.map(num).join("–") : String(v).replace(".", ",");
 const dmy = d => d ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(2, 4)}` : "";
-const mmss = s => s == null ? "?" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const mmss = s => Array.isArray(s) ? s.map(mmss).join("–") : s == null ? "?" : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 const water = id => (S.waters[id] || {}).name || id || "";
 const brewsOf = (lot, m) => S.brews.filter(b => b.lot === lot && (!m || b.method === m));
 const recipes = (lot, m) => S.recipes[lot + "|" + m] || [];
@@ -137,17 +137,20 @@ const COLS = {
              ["Поток · пред+пауза · extr", b => k2(b.machine)], ["Г/с", b => num(b.main_flow_gs)],
              ["Стоп → встал", b => b.stop_at_g ? `${num(b.stop_at_g)} → ${num(b.pump_stop_g)}` : b.pump_stop_g ? `сам ${num(b.pump_stop_g)}` : ""],
              ["Выход", b => num(b.yield_g)], ["Напиток", b => esc(b.drink || "")]],
-  dzezva: [["Доза", b => num(b.dose_g)], ["Помол", b => b.grind], ["Объём", b => b.water_ml ? b.water_ml + " мл" : ""],
+  dzezva: [["Доза", b => num(b.dose_g)], ["Помол", b => b.grind], ["Объём", b => b.water_ml ? num(b.water_ml) + " мл" : ""],
            ["Старт", b => b.start_temp_c != null ? b.start_temp_c + "°" : ""], ["Снял", b => b.off_at_s ? mmss(b.off_at_s) : ""],
            ["Вода", b => water(b.water)]],
 };
-COLS.mokka = COLS.dzezva;
+COLS.mokka = [["Доза", b => num(b.dose_g)], ["Помол", b => b.grind], ["Вода", b => b.water_ml ? num(b.water_ml) + " мл" : ""],
+  ["Плита", b => esc(b.heat ?? "")], ["Пошёл", b => b.flow_start_s ? mmss(b.flow_start_s) : ""], ["Снял", b => b.off_at_s ? mmss(b.off_at_s) : ""],
+  ["Выход", b => b.yield_ml ? num(b.yield_ml) + " мл" : ""], ["Вода", b => water(b.water)]];
+COLS.other = [["Доза", b => num(b.dose_g)], ["Помол", b => b.grind], ["t°", b => b.temp_c], ["Вода", b => water(b.water)]];
 // recipe fields shown big, from recipe.params
 const RFIELDS = [["Доза", p => p.dose_g != null && num(p.dose_g) + " г"], ["Помол", p => p.grind != null && `${GRINDER[p.grinder] || ""} ${p.grind}`],
-  ["t°", p => p.temp_c != null && p.temp_c + " °C"], ["Объём", p => p.water_g ? p.water_g + " г" : p.water_ml ? p.water_ml + " мл" : false],
-  ["Вода", p => p.water && water(p.water)], ["Старт", p => p.start_temp_c != null && p.start_temp_c + " °C"],
-  ["Поток · пред+пауза · extr", p => p.machine && k2(p.machine)], ["Стоп насоса", p => p.stop_at_g && p.stop_at_g + " г"],
-  ["Снять чашку", p => p.cup_off_g && p.cup_off_g + " г"], ["Выход", p => p.yield_g && p.yield_g + " г"],
+  ["t°", p => p.temp_c != null && num(p.temp_c) + " °C"], ["Объём", p => p.water_g ? num(p.water_g) + " г" : p.water_ml ? num(p.water_ml) + " мл" : false],
+  ["Вода", p => p.water && water(p.water)], ["Старт", p => p.start_temp_c != null && num(p.start_temp_c) + " °C"],
+  ["Поток · пред+пауза · extr", p => p.machine && k2(p.machine)], ["Стоп насоса", p => p.stop_at_g && num(p.stop_at_g) + " г"],
+  ["Снять чашку", p => p.cup_off_g && num(p.cup_off_g) + " г"], ["Выход", p => p.yield_g && num(p.yield_g) + " г"],
   ["Проливы", p => p.pours && pours(p.pours)], ["Воронку снять", p => p.dripper_off_s && mmss(p.dripper_off_s)],
   ["Снять", p => p.off_at_s && (Array.isArray(p.off_at_s) ? p.off_at_s.map(mmss).join("–") : mmss(p.off_at_s))]];
 
@@ -178,8 +181,8 @@ function recipeCard(r) {
 }
 
 function brewTable(lot, m) {
-  const cols = COLS[m];
   const bs = brewsOf(lot, m).slice().reverse();
+  const cols = COLS[m].filter(([, fn]) => bs.some(b => { const v = fn(b); return v !== "" && v != null; }));
   if (!bs.length) return '<p class="muted">Варок нет.</p>';
   let rows = "", prev = null;
   bs.forEach((b, i) => {

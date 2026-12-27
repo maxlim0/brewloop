@@ -27,7 +27,7 @@ comes after that brew.
 ### `lot`: a bag of beans
 
 `id` (slug, e.g. `lacava-black-art`), `name` (as on the bag and in `recordings/<name>/`), `roaster`,
-`origin`, `process`, `altitude_m`, `variety`, `roast`, `descriptors`, `weight_g`, `components` (for
+`origin`, `process`, `altitude_m`, `variety`, `roast`, `harvest`, `sca`, `descriptors`, `weight_g`, `components` (for
 blends: list of `{name, process, altitude_m, variety, sca}`), `sources` (URLs), `roaster_recipe`,
 `about` (roaster's description), `verdict` (the person's view of the lot), `in_stock` (default true),
 `methods`: per method `{mark, text}` with mark `★` best, `○` fine, `—` not for this lot.
@@ -57,7 +57,8 @@ By method, as far as it can be measured:
 - `espresso`: `machine` (`flow`, `soak_s`, `pause_s`, `extraction`), `stop_at_g` (stop sent by the
   recorder), `pump_stop_g`, `main_flow_gs`, `yield_g` (weighed on the free scale), `curve`
   (`[[s from the first drop, g], …]` for brews timed by hand).
-- `dzezva`, `mokka`: `water_ml`, `start_temp_c`, `heat`, `stir_at_s`, `off_at_s`. Little can be
+- `dzezva`, `mokka`: `water_ml`, `start_temp_c`, `heat`, `stir_at_s`, `off_at_s`; mokka also
+  `flow_start_s` (coffee starts to come out) and `yield_ml`. Little can be
   measured here; the verdict in `notes` and `taste` carries the brew.
 
 ### `recipe`: the recipe for the next brew
