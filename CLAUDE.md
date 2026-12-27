@@ -1,4 +1,4 @@
-# brew-recorder
+# brewloop
 
 Hub for coffee devices over BLE (bleak): one command, `coffee`, with a BOOKOO Themis Ultra scale and an iKape K2 Pro espresso machine; recording, labeling and viewing brews. uv project, `src/` layout, Python 3.12.
 

@@ -1,19 +1,46 @@
-# brew-recorder
+# brewloop
 
-A home coffee lab over Bluetooth LE. One command, `coffee`, records every brew from a smart scale
-and an espresso machine into one file, shows it as a chart, and keeps a labeled archive of real
-brews. A home brewing project, not affiliated with the vendors.
+Each brew teaches the next one. A home coffee lab over Bluetooth LE: one command, `coffee`, records
+every brew from a smart scale and an espresso machine into one file, shows it as a chart, and keeps a
+labeled archive of real brews, so the next recipe can be chosen from the last ones. A home brewing
+project, not affiliated with the vendors.
 
 ## Why
 
-Taste alone does not say why a cup came out the way it did. With the scale and the machine recorded
-on one clock, every brew leaves numbers next to the tasting notes: dose, when each pour started and
-how much went in, drawdown time, yield, and for espresso the machine's phases and when the pump
-stopped. Comparing brews then becomes comparing curves, and a good recipe can be repeated.
+The point is the next recipe: which parameter to turn, and why. Taste alone does not say why a cup
+came out the way it did. With the scale and the machine recorded on one clock, every brew leaves numbers
+next to the tasting notes: dose, grind, when each pour started and how much went in, drawdown time,
+yield, and for espresso the machine's phases and when the pump stopped. Comparing brews then becomes
+comparing curves, and a good recipe can be repeated.
 
 Every recording is labeled event by event (beans weighed, kettle on, cup on, pour 1, dripper off…).
-The labeled archive is the base for the next step: recognizing what happens on the scale by itself.
-The first use of it is a voice guide for V60 that says the next step and confirms it.
+The labeled archive is also the base for recognizing what happens on the scale by itself. The first use
+of that is a voice guide that confirms each step as it is done.
+
+## The loop: from the last brew to the next recipe
+
+The recordings can say what happened, but only the person who drank the cup can say whether it was
+good. So the next recipe is always built from the person's verdict on the last one, read against the
+numbers of that brew and the earlier brews of the same beans:
+
+- **A correction**: "too sour", "too bitter", "the water ran through too fast". The verdict is matched
+  with what the recording shows (drawdown time, pour times, shot time from the first drop, yield), and
+  one parameter is changed for the next brew: grind, temperature, pour times, dose or ratio.
+- **A repeat**: "like yesterday". The parameters of that brew are taken as they are, pour times
+  included, and the brews can be compared curve by curve afterwards.
+
+Every brew gets a short tasting note: acidity and bitterness as numbers, descriptors, a score out of 10, and
+whether it is a reference brew for these beans. A recipe for each lot of beans is kept next to its brews
+and updated after each one.
+
+**Status.** The loop is in daily use, but its knowledge base (tasting notes, the recipe for each lot,
+the history of corrections) still lives in a private notes vault outside this repository. Next steps:
+
+1. Move that base into this project, next to the recordings.
+2. Generate a readable HTML report from it, in the same offline form as the viewer: brews of a lot, their
+   verdicts, the current recipe and what changed since the last brew.
+3. Suggest the next recipe from the base. This needs testing on real brews against the person's verdicts
+   before it can be trusted.
 
 ## Setup it is used on
 

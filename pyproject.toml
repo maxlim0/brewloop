@@ -1,5 +1,5 @@
 [project]
-name = "brew-recorder"
+name = "brewloop"
 version = "0.1.0"
 description = "Hub for coffee devices over Bluetooth LE: record, label and view brews with a BOOKOO Themis Ultra scale and an iKape K2 espresso machine"
 readme = "README.md"
