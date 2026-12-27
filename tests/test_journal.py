@@ -21,7 +21,7 @@ class RealJournal(unittest.TestCase):
         s = J.state(self.recs)
         self.assertEqual(s.grinders["j-ultra"]["grind"], 113)
         self.assertEqual(s.recipe("simplo-ora", "v60")["params"]["grind"], 21)
-        self.assertIn("<h1>Кофе</h1>", build(s))
+        self.assertIn("simplo-ora", build(s))
 
 
 class Checks(unittest.TestCase):
