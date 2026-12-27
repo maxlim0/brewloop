@@ -45,6 +45,33 @@ Checked 2026-12-19 on the same scale after updating V3.1.0 → V4.0.5 from the o
   `03 0f 2b 00 05 dc …` = +15.00 g. Command `0D` takes grams × 10 (`00 96` = 15.0 g).
 - **Ready control `18`** works in timing-auto: `18 00` → event `03 0d 02 …` (ready),
   `18 01` → event `03 0d 03 …` (exit ready). Events arrive on `0xFF12`.
+- **A whole automatic brew** (2026-12-27, timing-auto, stop condition as set in the app, which
+  stopped on the flow ending; water poured from a kettle into a cup). Every `0D` event and the
+  `0E` mode packet arrive on `0xFF12`, none on `0xFF11`:
+
+  ```
+  ready      03 0d 02 00 00 00 2b 00 00 00 2b 00 00 00 00 00 00 00 00 0c   after `18 00`
+  exit-ready 03 0d 03 00 00 00 2b 00 00 00 2b 00 00 00 00 00 00 00 00 0d   a cup put on the armed scale
+  started    03 0d 01 00 00 00 2b 00 00 00 2b 00 00 00 00 00 00 00 00 0f   all fields zero
+  stopped    03 0d 00 00 20 08 2b 00 18 60 2b 02 f8 00 00 00 00 00 00 a4   8.20 s, +62.40 g, +7.60
+  exit-done  03 0d 04 00 20 08 2b 00 18 60 2b 02 f8 00 00 00 00 00 00 a0   leaving the result by button
+  ```
+
+  Layout: state, time ms (3 bytes), sign, weight × 100 (3 bytes), sign, result × 100 (2 bytes).
+  The result matched the display's flow (7.6 = 62.4 g / 8.2 s, the average flow).
+  - **Order matters:** put the cup on and tare first, then arm. A cup put on the armed scale
+    (a jump of ~280 g) makes it leave ready, and the pour that follows starts nothing.
+  - **Timer in the `0B` weight packets:** starts at 1000 ms in the first packet after `started`
+    (counted from the flow's start, about 1 s before the event), runs, and drops to 0 about 0.1 s
+    after `stopped`.
+  - **Weight reads 0.00 g after the stop** while the load is unchanged, although the display shows
+    the result (62.4 g, 7.6 g/s, 0:08, blinking). Real weight returns as soon as the load changes:
+    lifting the cup gave −436.8 g at once (the cup was tared with water in it). A client drawing a
+    brew curve must not take these zeros as weight.
+  - The display keeps the result until a button is pressed (`exit-done`), even with the cup lifted.
+  - Back to the owner's usual mode with `0C 01 01` (timing, manual): `03 0e 01 02 01 01 …`.
+  - Reported to Beanconqueror, whose driver listens on `0xFF11` only:
+    graphefruit/Beanconqueror#1224.
 - **Keep-awake `25`** is accepted (no reply). The standby field in the weight packet
   shows the configured auto-off (15.0 min), not the countdown, so the reset can't be seen.
 - Not tested on purpose: `09` calibrate, `15` shutdown, `0B` auto-stop condition
