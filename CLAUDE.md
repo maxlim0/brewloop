@@ -3,7 +3,8 @@
 Hub for coffee devices over BLE (bleak): one command, `coffee`, with a BOOKOO Themis Ultra scale and an iKape K2 Pro espresso machine; recording, labeling and viewing brews. uv project, `src/` layout, Python 3.12.
 
 ## Run
-- macOS: `uv run coffee <command>`: `scan`, `record <label> [--scale] [--machine]`, `plot`, `scale <action>`, `machine <action>`. See README.md.
+- macOS: `uv run coffee <command>`: `scan`, `record <label> [--scale] [--machine]`, `plot`, `serve`, `report`, `journal check`, `scale <action>`, `machine <action>`. See README.md.
+- `coffee serve`: the journal page on http://127.0.0.1:8765 (only reads files, runs next to `coffee record`). Keep it running in the background during a coffee session; it loads its code once, so restart it after changing `report.py`.
 - Checks without hardware: `uv run python -m unittest discover tests`.
 - Docker works only on Linux (BlueZ over D-Bus).
 - Each device accepts one BLE connection: its phone app must be disconnected.
@@ -56,7 +57,7 @@ After a brew, unasked
 1. Label the recording (`docs/labeling.md`, English). Never show an unlabeled graph; ask about anything unclear on the curve.
 2. Summarise the key points, not every point: dose, first drop, output at control seconds (espresso 10/15/20/25/30 s from the first drop; V60 at each pour), flow, pump stop, drip-through, cup and ratio.
 3. Taste and score only in the owner's words. Drinks with milk or juice: do not ask about taste, record the process only.
-4. Append to the journal: the brew, the recipe for the next one, a finding if there is one; `reference: false` for a brew that must not guide the next recipe; a lot finished → `in_stock: false`. Then `coffee journal check`, the page `coffee serve` (http://127.0.0.1:8765) follows the journal by itself; if it is not running, start it in the background, commit and push (with the recording and labels).
+4. `git pull` first (the owner writes from two Macs). Append to the journal (one JSON object per line, `ensure_ascii=False`, fields as in `docs/journal.md`; earlier lines are changed only to fix a mistake): the brew, the recipe for the next one, a finding if there is one; `reference: false` for a brew that must not guide the next recipe; a lot finished → `in_stock: false`. Then `coffee journal check`, the page `coffee serve` (http://127.0.0.1:8765) follows the journal by itself; if it is not running, start it in the background, commit and push (with the recording and labels).
 
 ## Rules
 - Public repository: nothing that narrows down where the owner lives beyond the country (no shop names, cities, addresses, water utility or water source well, delivery details). Taste verdicts are fine.

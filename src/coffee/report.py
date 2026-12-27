@@ -372,7 +372,10 @@ function now() {
   // the latest brew that matches: by date, on the same date the later line
   const latest = ok => S.brews.reduce((a, b) => ok(b) && (!a || b.date >= a.date) ? b : a, null);
   const mach = latest(b => b.machine), kettle = latest(b => b.method === "v60" && b.temp_c != null);
-  const gr = Object.entries(S.grinders).map(([g, v]) => card(GRINDER[g] || g, v.grind, v)).join("") +
+  const ground = g => S.brews.filter(b => b.grinder === g).reduce((a, b) => a + dose(b), 0);
+  const since = S.brews.length ? dmy(S.brews[0].date) : "";
+  const gr = Object.entries(S.grinders).map(([g, v]) => card(GRINDER[g] || g, v.grind, v).replace(/<\/div>$/,
+    `<div class="muted" style="font-size:14px;margin-top:4px">смолото ${grams(ground(g))} с ${since}</div></div>`)).join("") +
     (mach ? card("Машина: t° · поток · пред+пауза · extr", `${mach.temp_c ?? "?"}° · ${k2(mach.machine)}`, mach) : "") +
     (kettle ? card("Чайник (V60)", `${kettle.temp_c} °C`, kettle) : "");
   const rows = Object.values(S.lots).filter(l => l.in_stock).sort(byUse).flatMap(l =>
@@ -387,7 +390,7 @@ function now() {
   const total = S.brews.reduce((a, b) => a + dose(b), 0);
   document.getElementById("main").innerHTML =
     `<h1>Дашборд</h1><div class="sub">журнал на ${dmy(S.today)} · ${S.brews.length} ${plural(S.brews.length, "варка", "варки", "варок")} · ` +
-    `${Object.keys(S.lots).length} ${plural(Object.keys(S.lots).length, "лот", "лота", "лотов")} · ${grams(total)} кофе смолото</div>` +
+    `${Object.keys(S.lots).length} ${plural(Object.keys(S.lots).length, "лот", "лота", "лотов")} · ${grams(total)} кофе смолото · ${litres(S.brews.reduce((a, b) => a + liquid(b), 0))} выпито</div>` +
     `<div class="stat">` +
     `<div class="ctl"><label>Период <select id="per">${PERIODS.map(([v, t]) => `<option value="${v}"${v === CH.per ? " selected" : ""}>${t}</option>`).join("")}</select></label>` +
     `<label>Шаг <select id="step">${STEPS.map(([v, t]) => `<option value="${v}"${v === CH.step ? " selected" : ""}>${t}</option>`).join("")}</select></label></div>` +
@@ -405,6 +408,14 @@ const STEPS = [["day", "по дням"], ["week", "по неделям"], ["mont
 const CH = {per: "14", step: "day"};
 const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many; };
 const dose = b => { const d = b.dose_g; return Array.isArray(d) ? (d[0] + d[d.length - 1]) / 2 : (+d || 0); };
+// what ended up in the cup, ml (1 g = 1 ml): espresso output, V60 cup (or water minus ≈2.5 g per g of coffee left in the grounds), dzezva water, mokka output
+const liquid = b => {
+  const last = b.curve && b.curve.length ? b.curve[b.curve.length - 1][1] : null;
+  if (b.method === "espresso") return b.yield_g ?? b.pump_stop_g ?? last ?? 0;
+  if (b.method === "v60") return b.cup_g ?? (b.water_g ? Math.max(0, b.water_g - 2.5 * dose(b)) : 0);
+  return b.yield_ml ?? b.water_ml ?? b.water_g ?? 0;
+};
+const litres = ml => ml >= 1000 ? `${num((ml / 1000).toFixed(1))} л` : `${Math.round(ml)} мл`;
 const grams = g => g >= 1000 ? `${num((g / 1000).toFixed(2))} кг` : `${Math.round(g)} г`;
 const iso = d => d.toISOString().slice(0, 10);
 const day0 = s => new Date(s + "T00:00:00Z");
@@ -433,7 +444,7 @@ function chart() {
   const days = Math.round((end - start) / 864e5) + 1;
   const g = inPer.reduce((a, b) => a + dose(b), 0);
   document.getElementById("tiles").innerHTML = [
-    ["Порций за период", inPer.length], ["Кофе за период", grams(g)],
+    ["Порций за период", inPer.length], ["Кофе за период", grams(g)], ["Выпито за период", litres(inPer.reduce((a, b) => a + liquid(b), 0))],
     ["В среднем в день", num((inPer.length / days).toFixed(1)) + " порц."],
     ["Всего порций", S.brews.length]].map(([k, v]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
   const keys = [...bins.keys()], vals = keys.map(k => bins.get(k).length);
@@ -460,7 +471,7 @@ function chart() {
     const by = ORDER.concat("other").map(m => [m, bs.filter(b => b.method === m).length]).filter(([, n]) => n);
     tip.replaceChildren();
     const head = document.createElement("div"); head.className = "tv";
-    head.textContent = `${bs.length} ${plural(bs.length, "порция", "порции", "порций")} · ${grams(bs.reduce((a, b) => a + dose(b), 0))}`;
+    head.textContent = `${bs.length} ${plural(bs.length, "порция", "порции", "порций")} · ${grams(bs.reduce((a, b) => a + dose(b), 0))} кофе · ${litres(bs.reduce((a, b) => a + liquid(b), 0))}`;
     const sub = document.createElement("div"); sub.className = "muted";
     sub.textContent = (CH.step === "day" ? dmy(keys[i]) : CH.step === "week" ? "неделя с " + dmy(keys[i]) : binLabel(keys[i], "month")) +
       (by.length ? " · " + by.map(([m, n]) => `${METHOD[m] || "другое"} ${n}`).join(", ") : "");

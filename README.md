@@ -33,16 +33,11 @@ Every brew gets a short tasting note: acidity and bitterness as numbers, descrip
 whether it is a reference brew for these beans. A recipe for each lot of beans is kept next to its brews
 and updated after each one.
 
-**Status.** The loop is in daily use. Its knowledge base is moving from a notes vault into this
-project: the journal [`data/journal.jsonl`](data/journal.jsonl) (format: [docs/journal.md](docs/journal.md)),
-so far with two lots. `uv run coffee report` turns it into one offline HTML page: what is in stock, the
-recipe for the next brew of each lot and method, where the grinders stand, every brew with its verdict and a
-link to its recording, the recipe history and the findings. Next steps:
-
-1. Move the rest of the notes into the journal.
-2. Write each new brew, verdict and recipe straight into the journal.
-3. Suggest the next recipe from the base. This needs testing on real brews against the person's verdicts
-   before it can be trusted.
+**Status.** The loop is in daily use. Its knowledge base is the journal
+[`data/journal.jsonl`](data/journal.jsonl): every lot of beans, every brew with its numbers and verdict, the
+recipe for the next brew of each lot and method with its history, and the findings (format:
+[docs/journal.md](docs/journal.md)). Next step: suggest the next recipe from the journal by itself. This needs
+testing on real brews against the person's verdicts before it can be trusted.
 
 ## Setup it is used on
 
@@ -63,8 +58,8 @@ link to its recording, the recipe history and the findings. Next steps:
   extraction, start and stop; stop the pump at a weight read from the scale.
 - **View**: an offline HTML viewer of every recording: weight, flow, labeled events, machine phases.
 - **Label**: a standard for event labels appended to the recording ([docs/labeling.md](docs/labeling.md)).
-- **Journal and report**: every brew, verdict and next recipe in one JSONL file; `coffee report` shows it
-  as one HTML page ([docs/journal.md](docs/journal.md)).
+- **Journal**: every lot, brew, verdict and next recipe in one JSONL file, checked by `coffee journal check`;
+  `coffee serve` shows it as a live page in the browser, see [Journal](#journal).
 - **Voice guide** (experiment): the next step of a V60 brew predicted from the labeled brews,
   spoken in headphones ([docs/voice.md](docs/voice.md)).
 - **Each device alone**: every documented scale command, machine commands, firmware backup.
@@ -138,6 +133,7 @@ uv run coffee scan                             # which known devices are nearby
 uv run coffee record v60 --scale               # record a brew; scale off (or Ctrl+C) stops it, the viewer opens
 uv run coffee record espresso --scale --machine   # both into one file, on one clock
 uv run coffee plot                             # viewer: weight, flow, labeled events, all recordings
+uv run coffee serve                            # the journal: dashboard, lots, brews, next recipes (live)
 uv run coffee scale watch                      # one device alone
 uv run coffee machine status
 ```
@@ -171,6 +167,32 @@ uv run coffee record v60-<lot> --scale --scale-beeps 30,67,115 -o "recordings/<l
 
 Espresso is the same with `--machine` next to `--scale`; see [Recording options](#recording-options) for changing the
 machine's settings and stopping the pump by weight.
+
+## Journal
+
+`data/journal.jsonl` is plain text, one JSON object per line: lots, water, brews, recipes, findings. New lines
+are appended after each brew; the current state (the recipe for today, where each grinder stands, what is in
+stock) is what reading the file to the end gives. Format and privacy rules: [docs/journal.md](docs/journal.md).
+
+```sh
+uv run coffee journal check        # broken lines and references: unknown lot, water, method, grinder, duplicate ids
+uv run coffee serve                # http://127.0.0.1:8765, redraws by itself when the journal changes
+uv run coffee report -o page.html  # the same page as one offline file
+```
+
+`coffee serve` only reads files, so it runs next to `coffee record` without touching the devices. The page:
+
+- **Dashboard**: totals (servings, grams of coffee ground, litres drunk), a bar chart of servings per day, week
+  or month over a chosen period; where each grinder stands and how much it has ground, the machine's last
+  settings, the last V60 temperature; the next recipe of every lot and method in stock.
+- **A lot**: the bag (roaster, origin, process, roast), a tab per method with the recipe for the next brew,
+  every brew as a table row that opens the person's words and a link to its chart, the findings and the recipe
+  history. Lots are listed by last use; finished lots stay with their history, so a bag bought again a year
+  later is compared with the old brews.
+- **Water** and **Equipment** ([docs/equipment.md](docs/equipment.md)).
+
+Litres are estimated with 1 g = 1 ml from what reached the cup: espresso output, V60 cup (or the water minus
+about 2.5 g per gram of coffee left in the grounds), dzezva water, mokka output.
 
 ## Recordings
 
@@ -248,6 +270,8 @@ If the machine is not found, press its button: it sleeps with the radio off.
 
 ## Docs
 
+- [docs/journal.md](docs/journal.md): the journal format and privacy rules.
+- [docs/equipment.md](docs/equipment.md): the grinders, drippers, cups, kettle, scales and the K2 Pro (in Russian).
 - [docs/labeling.md](docs/labeling.md): labeling standard and event vocabulary.
 - [docs/voice.md](docs/voice.md): the V60 voice guide.
 - [docs/protocol-notes.md](docs/protocol-notes.md): scale protocol details verified on hardware (V3.1.0, V4.0.5).
