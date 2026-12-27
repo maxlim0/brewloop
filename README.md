@@ -33,12 +33,14 @@ Every brew gets a short tasting note: acidity and bitterness as numbers, descrip
 whether it is a reference brew for these beans. A recipe for each lot of beans is kept next to its brews
 and updated after each one.
 
-**Status.** The loop is in daily use, but its knowledge base (tasting notes, the recipe for each lot,
-the history of corrections) still lives in a private notes vault outside this repository. Next steps:
+**Status.** The loop is in daily use. Its knowledge base is moving from a notes vault into this
+project: the journal [`data/journal.jsonl`](data/journal.jsonl) (format: [docs/journal.md](docs/journal.md)),
+so far with two lots. `uv run coffee report` turns it into one offline HTML page: what is in stock, the
+recipe for the next brew of each lot and method, where the grinders stand, every brew with its verdict and a
+link to its recording, the recipe history and the findings. Next steps:
 
-1. Move that base into this project, next to the recordings.
-2. Generate a readable HTML report from it, in the same offline form as the viewer: brews of a lot, their
-   verdicts, the current recipe and what changed since the last brew.
+1. Move the rest of the notes into the journal.
+2. Write each new brew, verdict and recipe straight into the journal.
 3. Suggest the next recipe from the base. This needs testing on real brews against the person's verdicts
    before it can be trusted.
 
@@ -61,6 +63,8 @@ the history of corrections) still lives in a private notes vault outside this re
   extraction, start and stop; stop the pump at a weight read from the scale.
 - **View**: an offline HTML viewer of every recording: weight, flow, labeled events, machine phases.
 - **Label**: a standard for event labels appended to the recording ([docs/labeling.md](docs/labeling.md)).
+- **Journal and report**: every brew, verdict and next recipe in one JSONL file; `coffee report` shows it
+  as one HTML page ([docs/journal.md](docs/journal.md)).
 - **Voice guide** (experiment): the next step of a V60 brew predicted from the labeled brews,
   spoken in headphones ([docs/voice.md](docs/voice.md)).
 - **Each device alone**: every documented scale command, machine commands, firmware backup.

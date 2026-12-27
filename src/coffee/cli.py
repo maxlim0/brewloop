@@ -4,6 +4,8 @@
   coffee record v60 --scale        record a brew (JSONL); add devices as needed:
   coffee record espresso --scale --machine
   coffee plot [file]               brew viewer: every recording, in the browser
+  coffee report                    the journal for people: stock, next recipes, brews, findings
+  coffee journal check             check data/journal.jsonl for broken records and references
   coffee scale <action>            the scale alone: watch, info, tare, timer, mode, ...
   coffee machine <action>          the espresso machine alone: status, set, start, stop
 
@@ -18,7 +20,9 @@ from pathlib import Path
 from bleak import BleakScanner
 
 from .devices import DEVICES
+from . import journal
 from .plot import plot
+from .report import report
 from .record import record
 
 RAW = argparse.RawDescriptionHelpFormatter
@@ -67,6 +71,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--out", help="output .html (default: a temp folder)")
     p.add_argument("--no-open", action="store_true", help="do not open the browser")
 
+    j = sub.add_parser("report", help="the journal as one HTML page: stock, next recipes, brews, findings")
+    j.add_argument("--journal", default=str(journal.DEFAULT), help="journal file (default: %(default)s)")
+    j.add_argument("-o", "--out", help="output .html (default: a temp folder, next to the viewer)")
+    j.add_argument("--no-open", action="store_true", help="do not open the browser")
+
+    c = sub.add_parser("journal", help="the brew journal (data/journal.jsonl)")
+    c.add_argument("action", choices=["check"])
+    c.add_argument("--journal", default=str(journal.DEFAULT))
+
     for d in DEVICES:
         d.add_commands(sub.add_parser(d.kind, help=d.title, description=d.help,
                                       formatter_class=RAW, allow_abbrev=False))
@@ -91,6 +104,14 @@ def main(argv: list[str] | None = None) -> None:
             asyncio.run(scan(a.timeout, a.all))
         elif a.cmd == "plot":
             plot(Path(a.file) if a.file else None, Path(a.out) if a.out else None, not a.no_open)
+        elif a.cmd == "report":
+            report(Path(a.journal), Path(a.out) if a.out else None, not a.no_open)
+        elif a.cmd == "journal":
+            path = Path(a.journal)
+            errs = journal.check(journal.load(path), path.resolve().parent.parent)
+            print("\n".join(errs) if errs else f"{path}: ok")
+            if errs:
+                raise SystemExit(1)
         elif a.cmd == "record":
             try:
                 devices = selected(a)
