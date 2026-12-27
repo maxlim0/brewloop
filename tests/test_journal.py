@@ -19,7 +19,8 @@ class RealJournal(unittest.TestCase):
 
     def test_state(self):
         s = J.state(self.recs)
-        self.assertEqual(s.grinders["j-ultra"]["grind"], 113)
+        last = [b for b in s.brews if b.get("grinder") == "j-ultra"][-1]  # file order is date order
+        self.assertEqual(s.grinders["j-ultra"]["grind"], last["grind"])
         self.assertEqual(s.recipe("simplo-ora", "v60")["params"]["grind"], 21)
         self.assertIn("simplo-ora", build(s))
 

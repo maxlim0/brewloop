@@ -8,7 +8,9 @@ links to the brew viewer (`coffee plot`), written next to the report. No depende
 """
 from __future__ import annotations
 
+import html
 import json
+import re
 import tempfile
 import webbrowser
 from dataclasses import asdict
@@ -19,16 +21,67 @@ from . import journal as J
 from .plot import build_html, collect
 
 
-def payload(s: J.State) -> dict:
+def md(text: str) -> str:
+    """A small Markdown subset to HTML: headings, lists (two levels), tables, paragraphs, **bold**, `code`, links."""
+    def inline(t: str) -> str:
+        t = html.escape(t, quote=False)
+        t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
+        t = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", t)
+        return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", lambda m: f'<a href="{m[2]}">{m[1]}</a>' if m[2].startswith("http") else m[1], t)
+    out, lines, i = [], text.splitlines(), 0
+    while i < len(lines):
+        ln = lines[i]
+        if m := re.match(r"(#{1,4}) (.*)", ln):
+            n = len(m[1]) + 1
+            out.append(f"<h{n}>{inline(m[2])}</h{n}>"); i += 1
+        elif ln.startswith("|"):
+            rows = []
+            while i < len(lines) and lines[i].startswith("|"):
+                if not re.match(r"\|[-| :]+\|$", lines[i]):
+                    rows.append([c.strip() for c in lines[i].strip("|").split("|")])
+                i += 1
+            head, *body = rows
+            out.append("<table><tr>" + "".join(f"<th>{inline(c)}</th>" for c in head) + "</tr>" +
+                       "".join("<tr>" + "".join(f'<td class="wrap">{inline(c)}</td>' for c in r) + "</tr>" for r in body) + "</table>")
+        elif re.match(r"\s*(- |\d+\. )", ln):
+            items = []
+            while i < len(lines) and (re.match(r"\s*(- |\d+\. )", lines[i]) or (lines[i].startswith("  ") and items)):
+                l = lines[i]
+                if re.match(r"  +(- |\d+\. )", l):
+                    items.append(("sub", re.sub(r"^\s*(- |\d+\. )", "", l)))
+                elif re.match(r"(- |\d+\. )", l):
+                    items.append(("top", re.sub(r"^(- |\d+\. )", "", l)))
+                else:
+                    items[-1] = (items[-1][0], items[-1][1] + " " + l.strip())
+                i += 1
+            h, open_sub = "<ul>", False
+            for kind, t in items:
+                if kind == "sub" and not open_sub: h += "<ul>"; open_sub = True
+                if kind == "top" and open_sub: h += "</ul>"; open_sub = False
+                h += f"<li>{inline(t)}</li>"
+            out.append(h + ("</ul>" if open_sub else "") + "</ul>")
+        elif ln.strip():
+            para = []
+            while i < len(lines) and lines[i].strip() and not re.match(r"(#|\||\s*- |\d+\. )", lines[i]):
+                para.append(lines[i].strip()); i += 1
+            out.append(f"<p>{inline(' '.join(para))}</p>")
+        else:
+            i += 1
+    return "\n".join(out)
+
+
+def payload(s: J.State, root: Path | None = None) -> dict:
     d = asdict(s)
     d["recipes"] = {f"{l}|{m}": v for (l, m), v in s.recipes.items()}
     d["notes"] = {f"{l}|{m}": v for (l, m), v in s.notes.items()}
     d["today"] = date.today().isoformat()
+    eq = (root / "docs" / "equipment.md") if root else None
+    d["equipment"] = md(eq.read_text()) if eq and eq.exists() else ""
     return d
 
 
-def build(s: J.State) -> str:
-    data = json.dumps(payload(s), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+def build(s: J.State, root: Path | None = None) -> str:
+    data = json.dumps(payload(s, root), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     return TEMPLATE.replace("__DATA__", data)
 
 
@@ -40,7 +93,7 @@ def report(path: Path, out: Path | None, open_browser: bool) -> Path:
     if out is None:
         out = Path(tempfile.gettempdir()) / "coffee-plots" / "report.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(build(J.state(recs)))
+    out.write_text(build(J.state(recs), root))
     if (root / "recordings").is_dir():  # the viewer the brew links point to, next to the report
         recs_w = collect(root / "recordings")
         if recs_w:
@@ -104,6 +157,8 @@ details ul { margin: 8px 0; padding-left: 20px; } details li { margin: 5px 0; ma
 .facts span b { font-weight: 500; color: var(--muted); margin-right: 4px; }
 .now td { white-space: normal; }
 .grind { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0 4px; } .grind .card { padding: 8px 14px; }
+.doc { max-width: 900px; } .doc h2 { font-size: 20px; margin-top: 0; } .doc h3 { font-size: 16px; margin: 26px 0 8px; } .doc h4 { font-size: 14px; margin: 18px 0 6px; }
+.doc li { margin: 4px 0; } .doc table { margin: 8px 0 14px; } .doc code { font-size: 12px; }
 @media (max-width: 800px) { .app { grid-template-columns: 1fr; } nav { position: static; height: auto; } main { padding: 16px; } }
 </style>
 </head>
@@ -123,6 +178,8 @@ const brewsOf = (lot, m) => S.brews.filter(b => b.lot === lot && (!m || b.method
 const recipes = (lot, m) => S.recipes[lot + "|" + m] || [];
 const methodsOf = lot => ORDER.filter(m => recipes(lot, m).length || brewsOf(lot, m).length);
 const lastDate = lot => brewsOf(lot).map(b => b.date).sort().pop() || "";
+const lastUse = lot => S.brews.reduce((m, b, i) => b.lot === lot ? i : m, -1);
+const byUse = (a, b) => lastUse(b.id) - lastUse(a.id) || a.name.localeCompare(b.name);
 const scoreTag = v => v == null ? "" : `<span class="score ${v >= 5 ? "s-hi" : v <= 2 ? "s-lo" : ""}">${v}</span>`;
 const taste = t => !t ? "" : [["acidity", "К"], ["bitterness", "Г"], ["sweetness", "С"], ["body", "Т"]].filter(([k]) => k in t).map(([k, l]) => l + t[k]).join(" ");
 const pours = p => !p ? "" : p.map(([t, g]) => t == null ? g : `${mmss(t)}→${g}`).join(" ");
@@ -157,12 +214,13 @@ const RFIELDS = [["Доза", p => p.dose_g != null && num(p.dose_g) + " г"], [
 function nav(active, filter = "") {
   const f = filter.toLowerCase();
   const lots = Object.values(S.lots).filter(l => !f || l.name.toLowerCase().includes(f))
-    .sort((a, b) => lastDate(b.id).localeCompare(lastDate(a.id)));
+    .sort(byUse);
   const link = l => `<a href="#lot/${l.id}" class="${active === l.id ? "on" : ""}">${esc(l.name)}<span class="n">${brewsOf(l.id).length}</span></a>`;
   const ins = lots.filter(l => l.in_stock), outs = lots.filter(l => !l.in_stock);
   document.getElementById("nav").innerHTML =
     `<input id="q" placeholder="Поиск лота" value="${esc(filter)}">` +
     `<a href="#now" class="${active === "now" ? "on" : ""}">Сейчас</a><a href="#water" class="${active === "water" ? "on" : ""}">Вода</a>` +
+    (S.equipment ? `<a href="#tools" class="${active === "tools" ? "on" : ""}">Техника</a>` : "") +
     `<div class="grp">В наличии</div>${ins.map(link).join("") || '<div class="muted" style="padding:4px 8px">нет</div>'}` +
     (outs.length ? `<div class="grp">Закончились</div>${outs.map(link).join("")}` : "");
   const q = document.getElementById("q");
@@ -253,7 +311,7 @@ function now() {
   const gr = Object.entries(S.grinders).map(([g, v]) => card(GRINDER[g] || g, v.grind, v)).join("") +
     (mach ? card("Машина: t° · поток · пред+пауза · extr", `${mach.temp_c ?? "?"}° · ${k2(mach.machine)}`, mach) : "") +
     (kettle ? card("Чайник (V60)", `${kettle.temp_c} °C`, kettle) : "");
-  const rows = Object.values(S.lots).filter(l => l.in_stock).sort((a, b) => lastDate(b.id).localeCompare(lastDate(a.id))).flatMap(l =>
+  const rows = Object.values(S.lots).filter(l => l.in_stock).sort(byUse).flatMap(l =>
     methodsOf(l.id).map((m, i) => {
       const r = recipes(l.id, m).slice(-1)[0], p = (r || {}).params || {};
       const short = RFIELDS.map(([k, fn]) => fn(p)).filter(Boolean).slice(0, 5).join(" · ") || (r ? esc(r.text).slice(0, 90) + "…" : "");
@@ -276,9 +334,14 @@ function waterView() {
     `<table style="margin-top:14px"><tr><th>Вода</th><th>Минералы</th><th>Жёсткость</th><th>Щёлочность</th><th></th></tr>${rows}</table>`;
 }
 
+function toolsView() {
+  nav("tools");
+  document.getElementById("main").innerHTML = `<div class="doc">${S.equipment}</div>`;
+}
+
 function route() {
   const [view, id, tab] = decodeURIComponent(location.hash.slice(1)).split("/");
-  if (view === "lot") lotView(id, tab); else if (view === "water") waterView(); else now();
+  if (view === "lot") lotView(id, tab); else if (view === "water") waterView(); else if (view === "tools") toolsView(); else now();
   window.scrollTo(0, 0);
 }
 window.onhashchange = route;

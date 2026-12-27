@@ -71,7 +71,7 @@ Weights let a scale recording tell which cup was on it.
   PRE-BOIL boils first, then cools to the set temperature.
 - Empty weight **without lid 711–713 g** (usually put on the scale this way), **with lid ≈780 g**. Used to
   recognise the kettle on the scale.
-- In recipes the temperature is just the number set on the kettle.
+- In recipes the temperature is just a number.
 
 ## Scales
 - **BOOKOO Themis Ultra**, firmware V4.0.5: weight, flow (g/s), timer, auto-start/stop modes. Read and
