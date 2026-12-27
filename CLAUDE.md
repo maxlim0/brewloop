@@ -13,16 +13,50 @@ Hub for coffee devices over BLE (bleak): one command, `coffee`, with a BOOKOO Th
 - `src/coffee/devices/bookoo/` (kind `scale`) and `devices/k2/` (kind `machine`): `protocol.py` packets, `cli.py` own commands, `follow.py` its part in a recording (JSONL line format in the docstring). The scale is the main device; the machine is optional next to it.
 - Recording options of a device are named `--<kind>-<option>`, default None; the JSONL line types stay as they are, old recordings must keep opening.
 - `docs/protocol-notes.md`: what was verified on hardware (V3.1.0 and V4.0.5), including undocumented packets.
-- `data/journal.jsonl` + `src/coffee/journal.py` + `src/coffee/report.py`: the brew journal (lots, water, brews, recipe for the next brew, findings), format in `docs/journal.md`. `coffee journal check` after every edit; `coffee report` builds the page for people. Being moved over from the owner's Obsidian notes (demo so far: Black Art, Ora).
+- `data/journal.jsonl` + `src/coffee/journal.py` + `src/coffee/report.py`: the brew journal (lots, water, brews, recipe for the next brew, findings), format in `docs/journal.md`. `coffee journal check` after every edit; `coffee report` builds the page for people.
 - `docs/labeling.md`: labeling standard for recordings (fields, event vocabulary, minimum set).
+- `docs/equipment.md`: the owner's grinders, drippers, cups, kettle, scales and the K2 Pro: numbers and how settings work (for recipes).
 - `docs/voice.md` + `experiments/predictor/`: V60 voice guide experiment (next step predicted from labeled brews; after labeling a V60 run `predict.py flow`).
 - `docs/related-projects.md`: other open-source BOOKOO projects (brewd phase detection, Beanconqueror, pourover-wizard, libraries).
 - `docs/ikape-k2/`: what was verified on the machine, plus the SproControl protocol reference the client was written from (MIT, unchanged copies, `sprocontrol-*`).
 - `docs/firmware.md`: OTA server and firmware backup. `docs/firmware-re.md`: static analysis of the firmware, command table, risks.
 - `tools/`: firmware fetch and DFU extraction; `tools/fw-re/`: reverse-engineering helpers.
 - Official protocol: https://github.com/BooKooCode/OpenSource/blob/main/bookoo_ultra_scale/protocols.md
-- `recordings/<lot>/<method>/` is the raw brew archive (lot = folder name in the owner's coffee notes; methods `espresso`, `v60`, `dzezva`, `mokka`). Record with `-o "recordings/<lot>/<method>"`. Tracked in git: commit new recordings after each brew. Recordings hold nothing that identifies the scale or the owner (no serial, no BLE address, no per-unit name suffix): keep it so.
+- `recordings/<lot>/<method>/` is the raw brew archive (lot = the lot's `name` in the journal; methods `espresso`, `v60`, `dzezva`, `mokka`). Record with `-o "recordings/<lot>/<method>"`. Tracked in git: commit new recordings after each brew. Recordings hold nothing that identifies the scale or the owner (no serial, no BLE address, no per-unit name suffix): keep it so.
 - **Label every recording after the brew** (mandatory, unasked): labels appended to the same JSONL, standard and vocabulary in `docs/labeling.md`.
+
+## Brewing with the owner
+The owner (answer in Russian) brews V60 (Comandante, BOOKOO scale), espresso on the K2 Pro (J-Ultra) and dzezva / mokka (no device data, the verdict carries the brew). The journal is the only knowledge base; the old Obsidian notes are read-only history.
+
+Before a recipe
+- Offer only lots in stock (`in_stock`). Pick the method by what the roaster roasted the beans for and by the roast colour; another method is an experiment, say so. The lot's method marks (★ best, ○ fine, — not for it) record what was learned.
+- Start from the current recipe of that lot and method, its last brews and findings. No brews yet: the roaster's recipe and similar lots; espresso on a new lot starts from J-Ultra 108 and one of the two K2 profiles in `docs/equipment.md`.
+- Say each grinder's setting as a number and how far it is from where it stands now (the latest brew on that grinder, shown on the report's dashboard).
+
+Writing a recipe
+- Temperature is just a number (°C). Never write "actual" temperature or anything about the kettle's display.
+- No WDT, tamping or distribution steps; no "pour slowly" for dzezva.
+- V60: take the pour times of the last brew, unless the owner asks for earlier ones. The usual recipe is 200 g water.
+- Espresso: next to extraction write the seconds of the main pour (extraction − soak − pause). Change one parameter at a time.
+- Scores are out of 10.
+- Recipe first, discussion second. Never start a recording together with the recipe.
+
+Recording
+- Start only on the owner's separate command, in the background, `--no-plot`, `-o "recordings/<lot>/<method>"`; check the output says connected. The BOOKOO phone app must be disconnected.
+  - V60: `uv run coffee record v60-<lot> --scale -o "recordings/<lot>/v60" --no-plot`; start the voice guide first (`experiments/predictor/predict.py live --dir <folder> ... --confirm-only --pours ...`, `docs/voice.md`).
+  - Espresso: `uv run coffee record espresso-<lot> --scale --machine --machine-set temp=..,flow=..,soak=..,pause=..,extraction=.. --machine-stop-at <g> --machine-auto-scale --yes -o "recordings/<lot>/espresso" --no-plot`, machine settings only after the owner's yes for that brew. With `--machine-auto-scale` the recorder tares the scale and arms its auto timer; otherwise send the scale nothing during a brew.
+- Stop when the owner switches the scale off (the recorder stops by itself), on the owner's command, or when the data shows the cup lifted. "Done" without a lifted cup: check the data first. Stop with SIGINT.
+
+Voice and hints
+- The Mac is in another room: silent by default. In headphones, on request: only confident scale events; confirm what was done with the grams at the lift, tare silently, each phrase once, name the grinder while the owner is at the scale; with the voice on the scale does not beep.
+- Speech only with the built-in `say` and macOS voices, nothing installed (must work on the work Mac too).
+- Mid-brew hints through `~/.cache/coffee/say.txt`, useful ones only; a correction in the middle of a recipe is welcome.
+
+After a brew, unasked
+1. Label the recording (`docs/labeling.md`, English). Never show an unlabeled graph; ask about anything unclear on the curve.
+2. Summarise the key points, not every point: dose, first drop, output at control seconds (espresso 10/15/20/25/30 s from the first drop; V60 at each pour), flow, pump stop, drip-through, cup and ratio.
+3. Taste and score only in the owner's words. Drinks with milk or juice: do not ask about taste, record the process only.
+4. Append to the journal: the brew, the recipe for the next one, a finding if there is one; `reference: false` for a brew that must not guide the next recipe; a lot finished → `in_stock: false`. Then `coffee journal check`, commit and push (with the recording and labels).
 
 ## Rules
 - Public repository: nothing that narrows down where the owner lives beyond the country (no shop names, cities, addresses, water utility or water source well, delivery details). Taste verdicts are fine.
