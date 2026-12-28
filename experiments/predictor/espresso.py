@@ -48,6 +48,7 @@ class EspressoGuide(P.Guide):
         self.pending_juice = None
         self.k2_said, self.k2_before, self.k2_text = False, None, ""
         self.beans_off = self.cup = self.sugar_said = self.got_beans = self.brewing = self.pump_said = False
+        self.raw = []  # recent raw readings (t, g)
         self.cup_level = self.fine = self.m_amount = self.juice_base = None
         self.m_since, self.amount_before = 0.0, 0.0
         self.off_pending, self.scale_said = None, False
@@ -100,6 +101,14 @@ class EspressoGuide(P.Guide):
         if ph == "shot":
             return
         if abs(new) <= 0.15 and abs(old) >= 1.0:  # a tare lands on exact zero
+            if ph == "cup" and self.cup_before_tare(old):
+                # cup put down and tared within a second (28-12): too short for a stable level of its own
+                self.beans_off = self.beans_off or self.got_beans
+                self.cup, self.cup_level = True, 0.0
+                self.measure_reset(t)
+                self.say(t, "confirm", "cup_on", 0, "Чашка.")
+                self.say(t, "tare", "tare", d, "")
+                return
             if ph == "sugar" and self.m_amount and self.m_amount >= 0.5:
                 self.say_sugar(t, self.m_amount)
             self.measure_reset(t)
@@ -135,6 +144,15 @@ class EspressoGuide(P.Guide):
             self.cup, self.cup_level = True, new
             self.measure_reset(t)
             self.say(t, "confirm", "cup_on", d, "Чашка.")
+
+    def cup_before_tare(self, old):
+        """A cup-sized plateau (170-245 g above `old`, at least 3 readings) in the last 3 s before a tare."""
+        run = 0
+        for _, g in self.raw[-40:]:
+            run = run + 1 if 170 <= g - old <= 245 else 0
+            if run >= 3:
+                return True
+        return False
 
     def check_off(self, t):
         if self.off_pending and t - self.off_pending[0] >= 8:
@@ -213,6 +231,7 @@ class EspressoGuide(P.Guide):
             return
         if kind == "k2" and d.get("state") == "brewing" and not self.timer and not self.shot_done:
             self.brewing = True
+            self.sugar_said = True  # the shot started: the sugar step is over, a stand reading is not sugar (28-12)
             self.say(d["t"], "machine", None, 0, "Машина пошла.")
             return
         if kind == "k2_stop" or (kind == "k2" and d.get("state") != "brewing" and self.brewing):
@@ -228,6 +247,9 @@ class EspressoGuide(P.Guide):
             self.say(d["t"], "event", "timer_start", 0, "Таймер.")
             self.last_ms = d["ms"]
             return
+        if kind == "w":
+            self.raw.append((d["t"], d["g"]))
+            del self.raw[:-60]
         super().feed(d)
         if kind == "w":
             self.check_off(d["t"])
@@ -357,6 +379,7 @@ def live(a):
     hints = P.Hints()
     g = EspressoGuide(model(flow, a.dose), a.dose, a.grind, a.stop_at, a.yield_g, a.sugar, a.juice, out=out)
     g.grind_now = a.grind_now
+    opened, wants_k2, k2_warned = time.time(), [False], [False]
     with open(path) as f:
         while True:
             pos = f.tell()
@@ -367,15 +390,24 @@ def live(a):
                     out("Система на связи." + (" " + g.k2_text if g.k2_text else "") +
                         (" " + g.scale_text() if g.scale_said and not g.beans_off else ""))
                 hints.poll(out)
+                # owner, 28-12: the machine not on the link 2 min after the start is said aloud
+                if wants_k2[0] and not g.k2_said and not k2_warned[0] and time.time() - opened > K2_WAIT_S:
+                    k2_warned[0] = True
+                    out_now("Машина не на связи уже две минуты. Нажми кнопку на машине.")
                 f.seek(pos)
                 time.sleep(0.1)
                 continue
             d = json.loads(line)
+            if d.get("type") == "meta" and "machine" in d.get("devices", {}):
+                wants_k2[0] = True
             g.feed(d)
             if d.get("type") == "conn" and d.get("state") in ("disconnected", "gone") and g.shot_done:
                 out("Запись закончилась. Хорошие чашки.")
                 time.sleep(4)
                 return
+
+
+K2_WAIT_S = 120
 
 
 def main():

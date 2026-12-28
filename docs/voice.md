@@ -125,6 +125,7 @@ Same confirm-only rules as V60, for every espresso (not only the bumble):
 | when | phrase |
 |---|---|
 | guide catches up with the recording | "Система на связи." (+ machine and scale lines if already there) |
+| recording with the machine, no machine link 2 min after the guide opened it | "Машина не на связи уже две минуты. Нажми кнопку на машине." (owner, 28-12) |
 | machine settings set / not accepted | "Машина настроена под рецепт: 92 градуса, поток 3, предсмачивание 8, пауза 10, экстракция 80." / "Машина не приняла настройки, проверь." (once; the owner wants the values, 26-12) |
 | scale connects | "Весы подключены. Мельница на 113, не менять. Взвесь зерно, 12 грамм." |
 | container with beans off for 8 s | "Зерно взвешено, 12,1 грамма. Смолите зерно." |
