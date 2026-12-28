@@ -44,7 +44,7 @@ Merged by `id` like lots.
 
 ### `brew`: one brew
 
-Common: `id` (`<date>-<lot short>-<method>[-n]`), `date`, `time` (`HH:MM`, local: the recording's start, or when the owner brewed; required with a `recording`, `coffee journal check` says so), `lot`, `method` (`v60`, `espresso`, `other` for any other brewer, named in `notes`,
+Common: `id` (`<date>-<lot short>-<method>[-n]`), `date`, `time` (`HH:MM`, local: the recording's start; without a recording, when the owner asked for the recipe; required with a `recording`, `coffee journal check` says so), `lot`, `method` (`v60`, `espresso`, `other` for any other brewer, named in `notes`,
 `dzezva`, `mokka`), `water`, `dose_g`, `grinder` (`comandante`, `j-ultra`), `grind`, `temp_c` (the
 number on the kettle or the machine's setting), `taste` (`acidity`, `bitterness`, `sweetness`, `body`,
 `score`, each 0–10, only what was given), `reference` (false when the brew went wrong and must not
