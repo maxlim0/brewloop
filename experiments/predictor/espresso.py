@@ -47,7 +47,7 @@ class EspressoGuide(P.Guide):
         self.dose_said = self.juice_said = False
         self.pending_juice = None
         self.k2_said, self.k2_before, self.k2_text = False, None, ""
-        self.beans_off = self.cup = self.sugar_said = self.got_beans = self.brewing = False
+        self.beans_off = self.cup = self.sugar_said = self.got_beans = self.brewing = self.pump_said = False
         self.cup_level = self.fine = self.m_amount = self.juice_base = None
         self.m_since, self.amount_before = 0.0, 0.0
         self.off_pending, self.scale_said = None, False
@@ -215,8 +215,12 @@ class EspressoGuide(P.Guide):
             self.brewing = True
             self.say(d["t"], "machine", None, 0, "Машина пошла.")
             return
-        if kind == "k2_stop":
-            self.say(d["t"], "machine", None, d.get("g", 0), "Насос стоп.")
+        if kind == "k2_stop" or (kind == "k2" and d.get("state") != "brewing" and self.brewing):
+            # stopped by weight (k2_stop) or by the machine's own extraction time (brewing -> standby)
+            self.brewing = False
+            if not self.pump_said:
+                self.pump_said = True
+                self.say(d["t"], "machine", None, d.get("g", 0), "Насос стоп.")
             return
         if kind == "w" and d["ms"] > 0 and not self.timer and not self.shot_done:
             self.timer = True
