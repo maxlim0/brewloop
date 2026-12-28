@@ -136,7 +136,7 @@ Same confirm-only rules as V60, for every espresso (not only the bumble):
 | pump stopped by weight | "Насос стоп." |
 | target yield | "24, снимай чашку." |
 | juice: full cup lifted or 10 s standing | "Сок, 125 грамм." (only a pour counts: the cup with the shot put back after stirring is not juice) |
-| scale off | "Запись закончилась." |
+| scale off | "Запись закончилась. Хорошие чашки." (owner, 28-12) |
 
 No first drop, no 10 g, no "next" hints.
 
@@ -145,6 +145,9 @@ brewing and starts the scale timer at the expected main pump (heat-up 4.6 s + 1.
 pause, minus 1.5 s so the scale takes the command in time), so the owner presses nothing. First live run 27-12: tare at +2.0 s,
 timer at +24.4 s, first drop at +28.3 s; the owner liked it and wants no adjustment (shot times are compared from
 the first drop). The guide's "Таймер." follows the scale timer as before.
+After the shot (owner, 28-12: the running timer annoyed him) the autopilot stops the scale timer when the cup comes
+off and resets it to zero at the next tare (the scale out on the table); replayed on 26-28 Dec: stop within 0.3 s
+of the lift, reset at the tare before the juice.
 
 
 ## Hints from outside

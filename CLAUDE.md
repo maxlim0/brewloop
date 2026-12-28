@@ -45,12 +45,13 @@ Writing a recipe
 Recording
 - Start only on the owner's separate command, in the background, `--no-plot`, `-o "recordings/<lot>/<method>"`; check the output says connected. The BOOKOO phone app must be disconnected.
   - V60: `uv run coffee record v60-<lot> --scale -o "recordings/<lot>/v60" --no-plot`; start the voice guide first (`experiments/predictor/predict.py live --dir <folder> ... --confirm-only --pours ...`, `docs/voice.md`).
-  - Espresso: `uv run coffee record espresso-<lot> --scale --machine --machine-set temp=..,flow=..,soak=..,pause=..,extraction=.. --machine-stop-at <g> --machine-auto-scale --yes -o "recordings/<lot>/espresso" --no-plot`, machine settings only after the owner's yes for that brew. With `--machine-auto-scale` the recorder tares the scale and arms its auto timer; otherwise send the scale nothing during a brew.
+  - Espresso: start the voice guide first (`experiments/predictor/espresso.py live --dir "recordings/<lot>/espresso" --dose .. --grind .. --stop-at .. --yield .. --sugar .. --juice ..`, `docs/voice.md`), then `uv run coffee record espresso-<lot> --scale --machine --machine-set temp=..,flow=..,soak=..,pause=..,extraction=.. --machine-stop-at <g> --machine-auto-scale --yes -o "recordings/<lot>/espresso" --no-plot`, machine settings only after the owner's yes for that brew. With `--machine-auto-scale` the recorder tares the scale and starts its timer, stops the timer when the cup comes off and resets it to zero at the next tare; otherwise send the scale nothing during a brew.
 - Stop when the owner switches the scale off (the recorder stops by itself), on the owner's command, or when the data shows the cup lifted. "Done" without a lifted cup: check the data first. Stop with SIGINT.
 
 Voice and hints
 - The Mac is in another room: silent by default. In headphones, on request: only confident scale events; confirm what was done with the grams at the lift, tare silently, each phrase once, name the grinder while the owner is at the scale; with the voice on the scale does not beep.
 - Speech only with the built-in `say` and macOS voices, nothing installed (must work on the work Mac too).
+- At the end of a brew (scale switched off) wish "Хорошие чашки" (the guides say it after "Запись закончилась"); after a dzezva, "Хорошие джезвы".
 - Mid-brew hints through `~/.cache/coffee/say.txt`, useful ones only; a correction in the middle of a recipe is welcome.
 
 After a brew, unasked

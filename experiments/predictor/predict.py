@@ -633,7 +633,7 @@ def live(a):
                 guide = Guide(Model(flow, a.water, a.dose, targets_of(a)[-1]), targets_of(a), [], a.dripper_off, a.dose, a.grind, a.temp, out=out)
             guide.feed(d)
             if d.get("type") == "conn" and d.get("state") in ("disconnected", "gone") and guide.doff_seen:
-                out("Запись закончилась.")
+                out("Запись закончилась. Хорошие чашки.")
                 time.sleep(4)
                 return
 

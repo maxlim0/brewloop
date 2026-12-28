@@ -11,6 +11,7 @@ the viewer needs weight data, so it does not show such a file. Lines it writes:
   {"type": "k2_stop", "t": ..., "at": 18.0, "g": 18.2, "sent": 1, "ok": true}     --machine-stop-at
   {"type": "k2_temp", "t": ..., "temp_c": 89}     while brewing, on every change (to learn the heat-up)
   {"type": "k2_auto", "t": ..., "cmd": "timer_start", "why": "due" | "flow", "due": 32.4}
+  {"type": "k2_auto", "t": ..., "cmd": "timer_stop", "why": "cup_off"}, then "timer_reset", "why": "tare"
 
 Scale autopilot (`--machine-auto-scale`, needs --scale): the owner tares the cup before the main pump
 and starts the scale timer on it; this does it instead. Tare 2 s after the machine starts brewing (it
@@ -18,6 +19,8 @@ heats first, nothing drips yet), so pre-infusion drips count in the yield; the t
 main pump start minus 1.5 s: heat-up 4.6 + 1.6 s per degree from the start temperature to the set one (fits five
 shots of 22-26 Dec within about 1 s), then soak and pause. If the scale shows a steady stream earlier
 (+0.8 g in each of two seconds), the timer starts then. Nothing is sent if the scale timer already runs.
+After the shot it stops the timer when the cup comes off and resets it to zero at the owner's next tare
+(the scale out on the table), so the timer does not keep running.
 
 The end of `brewing` is the pump stop. The machine does not report its pump phases: pre-infusion,
 pause and main pump are inferred from that end and the settings (the viewer draws them).
@@ -233,6 +236,44 @@ async def autopilot(session: Session, start_c: float, settings: dict, brewing) -
         if brewing() and session.timer_ms == 0:
             session.scale_command("timer_start")
             session.write({"type": "k2_auto", "t": session.t(), "cmd": "timer_start", "why": why, "due": round(due, 1)})
+        else:
+            return
+    finally:
+        session.on_weight.remove(on_weight)
+    await finish_timer(session, brewing)
+
+
+async def finish_timer(session: Session, brewing) -> None:
+    """After the shot: stop the scale timer when the cup comes off, reset it to zero at the next tare.
+
+    The owner (28-12): the timer must not keep running after the drip tail, and must read 0 again once
+    the scale is out on the table and tared. Cup off = the reading falls by 100 g or more within 1.5 s
+    to below -50 g, after the pump stopped. Tare = exactly 0.0 twice in a row after a reading off zero.
+    """
+    while brewing():
+        await asyncio.sleep(0.2)
+    seen: list[tuple[float, float]] = []
+    lifted, tared = asyncio.Event(), asyncio.Event()
+
+    def on_weight(t: float, g: float) -> None:
+        seen.append((t, g))
+        del seen[:-40]
+        if not lifted.is_set():
+            if max(x for tt, x in seen if tt >= t - 1.5) - g >= 100 and g < -50:
+                lifted.set()
+        elif len(seen) >= 3 and g == 0.0 and seen[-2][1] == 0.0 and abs(seen[-3][1]) >= 1:
+            tared.set()
+
+    session.on_weight.append(on_weight)
+    try:
+        await lifted.wait()
+        if session.timer_ms > 0:
+            session.scale_command("timer_stop")
+            session.write({"type": "k2_auto", "t": session.t(), "cmd": "timer_stop", "why": "cup_off"})
+        tared.clear()
+        await tared.wait()
+        session.scale_command("timer_reset")
+        session.write({"type": "k2_auto", "t": session.t(), "cmd": "timer_reset", "why": "tare"})
     finally:
         session.on_weight.remove(on_weight)
 
@@ -252,7 +293,9 @@ async def watch_state(m: Machine, session: Session, gone: asyncio.Event, stop_at
         if st == "brewing" and last["state"] == "brewing" and r.fields["temp_c"] != last["temp"]:
             write({"type": "k2_temp", "t": now(), "temp_c": r.fields["temp_c"]})
         last["temp"] = r.fields["temp_c"]
-        if st != last["state"] and st == "brewing" and auto and (pilot is None or pilot.done()):
+        if st != last["state"] and st == "brewing" and auto:
+            if pilot and not pilot.done():
+                pilot.cancel()  # the last shot's timer reset never came: a new shot takes over
             pilot = asyncio.create_task(autopilot(session, r.fields["temp_c"], auto, lambda: last["state"] == "brewing"))
         if st != last["state"]:
             write({"type": "k2", "t": now(), "state": st, "temp_c": r.fields["temp_c"]})

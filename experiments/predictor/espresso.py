@@ -369,7 +369,7 @@ def live(a):
             d = json.loads(line)
             g.feed(d)
             if d.get("type") == "conn" and d.get("state") in ("disconnected", "gone") and g.shot_done:
-                out("Запись закончилась.")
+                out("Запись закончилась. Хорошие чашки.")
                 time.sleep(4)
                 return
 
