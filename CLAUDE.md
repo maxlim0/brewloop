@@ -43,9 +43,9 @@ Writing a recipe
 - Recipe first, discussion second. Never start a recording together with the recipe.
 
 Recording
-- Start only on the owner's separate command, in the background, `--no-plot`, `-o "recordings/<lot>/<method>"`; check the output says connected. The BOOKOO phone app must be disconnected.
-  - V60: `uv run coffee record v60-<lot> --scale -o "recordings/<lot>/v60" --no-plot`; start the voice guide first (`experiments/predictor/predict.py live --dir <folder> ... --confirm-only --pours ...`, `docs/voice.md`).
-  - Espresso: start the voice guide first (`experiments/predictor/espresso.py live --dir "recordings/<lot>/espresso" --dose .. --grind .. --stop-at .. --yield .. --sugar .. --juice ..`, `docs/voice.md`), then `uv run coffee record espresso-<lot> --scale --machine --machine-set temp=..,flow=..,soak=..,pause=..,extraction=.. --machine-stop-at <g> --machine-auto-scale --yes -o "recordings/<lot>/espresso" --no-plot`, machine settings only after the owner's yes for that brew. With `--machine-auto-scale` the recorder tares the scale and starts its timer, stops the timer when the cup comes off and resets it to zero at the next tare; otherwise send the scale nothing during a brew.
+- Start only on the owner's separate command, in the background, `-o "recordings/<lot>/<method>"`; check the output says connected. No `--no-plot`: when the scale is switched off the recorder opens the brew graph by itself (the live viewer of `coffee serve`, which reloads when labels are appended and links back to the dashboard). The BOOKOO phone app must be disconnected.
+  - V60: `uv run coffee record v60-<lot> --scale -o "recordings/<lot>/v60"`; start the voice guide first (`experiments/predictor/predict.py live --dir <folder> ... --confirm-only --pours ...`, `docs/voice.md`).
+  - Espresso: start the voice guide first (`experiments/predictor/espresso.py live --dir "recordings/<lot>/espresso" --dose .. --grind .. --stop-at .. --yield .. --sugar .. --juice ..`, `docs/voice.md`), then `uv run coffee record espresso-<lot> --scale --machine --machine-set temp=..,flow=..,soak=..,pause=..,extraction=.. --machine-stop-at <g> --machine-auto-scale --yes -o "recordings/<lot>/espresso"`, machine settings only after the owner's yes for that brew. With `--machine-auto-scale` the recorder tares the scale and starts its timer, stops the timer when the cup comes off and resets it to zero at the next tare; otherwise send the scale nothing during a brew.
 - Stop when the owner switches the scale off (the recorder stops by itself), on the owner's command, or when the data shows the cup lifted. "Done" without a lifted cup: check the data first. Stop with SIGINT.
 
 Voice and hints
@@ -55,12 +55,13 @@ Voice and hints
 - Mid-brew hints through `~/.cache/coffee/say.txt`, useful ones only; a correction in the middle of a recipe is welcome.
 
 After a brew, unasked
-1. Label the recording (`docs/labeling.md`, English). Never show an unlabeled graph; ask about anything unclear on the curve. Then open the labeled graph in the browser every time, before the summary: `open "http://127.0.0.1:8765/plot.html#<recording path without recordings/, spaces as %20>"` (`coffee serve`), or `uv run coffee plot <file>` if it is not running.
+1. Label the recording (`docs/labeling.md`, English). Ask about anything unclear on the curve. The graph is already open (the recorder opened it) and picks the labels up by itself; open it only if the recorder did not (`uv run coffee plot <file>`).
 2. Summarise the key points, not every point: dose, first drop, output at control seconds (espresso 10/15/20/25/30 s from the first drop; V60 at each pour), flow, pump stop, drip-through, cup and ratio.
 3. Taste and score only in the owner's words. Drinks with milk or juice: do not ask about taste, record the process only.
 4. `git pull` first (the owner writes from two Macs). Append to the journal (one JSON object per line, `ensure_ascii=False`, fields as in `docs/journal.md`; earlier lines are changed only to fix a mistake): the brew, the recipe for the next one, a finding if there is one; `reference: false` for a brew that must not guide the next recipe; a lot finished → `in_stock: false`. Then `coffee journal check`, the page `coffee serve` (http://127.0.0.1:8765) follows the journal by itself; if it is not running, start it in the background, commit and push (with the recording and labels).
 
 ## Rules
+- Autonomy first (owner, 28-12): whatever the program can do by itself (open the graph, stop or reset the scale timer, speak a phrase) goes into the program, not into a rule for the agent.
 - Public repository: nothing that narrows down where the owner lives beyond the country (no shop names, cities, addresses, water utility or water source well, delivery details). Taste verdicts are fine.
 - Never send to the scale without an explicit request: `0x09` calibrate, `0x15` shutdown, `0x20`-`0x22` factory parameters / serial number. Never flash firmware.
 - Machine: never send anything but read-only queries (`coffee machine status`, `coffee record --machine`) without the owner's explicit yes for that brew; `machine set`, `machine start`, `record --machine-set` and `record --machine-stop-at` need `--yes`. Pump or heater without water / holder can damage it. Never `0x20` reset or `0x06` with `isClear=1`.

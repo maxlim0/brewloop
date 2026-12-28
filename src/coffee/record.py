@@ -122,8 +122,29 @@ async def record(label: str, out_dir: Path, devices: list[tuple[Device, dict]], 
     session.f.close()
     print(f"\nSaved {path}")
     if show_plot:  # open the brew viewer on this recording
-        from .plot import plot
         try:
-            plot(path, None, open_browser=True)
+            open_viewer(path)
         except (SystemExit, Exception) as e:  # never lose the recording over a chart
             print(f"plot skipped: {e}")
+
+
+SERVE_URL = "http://127.0.0.1:8765"
+
+
+def open_viewer(path: Path) -> None:
+    """The live viewer of `coffee serve` when it runs (it reloads when labels are appended and links back
+    to the dashboard), else a one-off `coffee plot` page."""
+    import urllib.parse
+    import urllib.request
+    import webbrowser
+
+    from .plot import plot, recordings_root
+    try:
+        urllib.request.urlopen(SERVE_URL + "/plot.stamp", timeout=1).read()
+    except OSError:
+        plot(path, None, open_browser=True)
+        return
+    rel = path.resolve().relative_to(recordings_root(path)).as_posix()
+    url = f"{SERVE_URL}/plot.html#{urllib.parse.quote(rel)}"
+    print(f"Plot: {url}")
+    webbrowser.open(url)

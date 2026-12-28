@@ -103,7 +103,7 @@ def report(path: Path, out: Path | None, open_browser: bool) -> Path:
     if (root / "recordings").is_dir():  # the viewer the brew links point to, next to the report
         recs_w = collect(root / "recordings")
         if recs_w:
-            (out.parent / "plot.html").write_text(build_html(recs_w, recs_w[0]["id"]))
+            (out.parent / "plot.html").write_text(build_html(recs_w, recs_w[0]["id"], out.name + "#now"))
     print(f"Report: {out}")
     if open_browser:
         webbrowser.open(out.resolve().as_uri())
@@ -128,7 +128,10 @@ def serve(path: Path, port: int, open_browser: bool) -> None:
                     kind = "application/json"
                 elif route == "/plot.html":
                     recs_w = collect(root / "recordings")
-                    body, kind = build_html(recs_w, recs_w[0]["id"] if recs_w else ""), "text/html"
+                    body, kind = build_html(recs_w, recs_w[0]["id"] if recs_w else "", "/#now", live=True), "text/html"
+                elif route == "/plot.stamp":
+                    files = (root / "recordings").rglob("*.jsonl")
+                    body, kind = str(max((f.stat().st_mtime_ns for f in files), default=0)), "text/plain"
                 else:
                     self.send_error(404)
                     return

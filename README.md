@@ -154,14 +154,15 @@ python3 experiments/predictor/predict.py live --dir "recordings/<lot>/v60" --wat
     --dose 13 --grind 21 --temp 93 --dripper-off 185
 
 # 2. record; the scale beeps at 0:30, 1:07 and 1:55 of its timer
-uv run coffee record v60-<lot> --scale --scale-beeps 30,67,115 -o "recordings/<lot>/v60" --no-plot
+uv run coffee record v60-<lot> --scale --scale-beeps 30,67,115 -o "recordings/<lot>/v60"
 ```
 
 3. Brew. Start the scale timer at the bloom. Switch the scale off at the end: the recording stops
-   10 s later.
+   10 s later and opens its chart. With `coffee serve` running it is the live viewer: it reloads when
+   the recording changes and links back to the dashboard.
 4. Label the recording: `label` lines appended to the same file, then one `brew` line with the
    settings, pour times, yield and the taste notes ([docs/labeling.md](docs/labeling.md)).
-5. `uv run coffee plot <file>`: the chart with the labels.
+5. The open chart shows the labels by itself (without `coffee serve`: `uv run coffee plot <file>`).
 6. Commit the recording. After a labeled V60, `python3 experiments/predictor/predict.py flow`
    refreshes the voice guide's flow.
 

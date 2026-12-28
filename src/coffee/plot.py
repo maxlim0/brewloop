@@ -68,8 +68,11 @@ def collect(root: Path) -> list[dict]:
     return recs
 
 
-def build_html(recs: list[dict], current: str) -> str:
-    payload = json.dumps({"current": current, "recs": recs}, ensure_ascii=False,
+def build_html(recs: list[dict], current: str, back: str | None = None, live: bool = False) -> str:
+    """`back`: link to the journal page next to the viewer (report / serve), none for `coffee plot`.
+    `live` (served by `coffee serve`): the page polls /plot.stamp and reloads when a recording changes
+    (labels appended after the brew show up by themselves)."""
+    payload = json.dumps({"current": current, "recs": recs, "back": back, "live": live}, ensure_ascii=False,
                          separators=(",", ":")).replace("</", "<\\/")
     return TEMPLATE.replace("__DATA__", payload)
 
@@ -153,6 +156,8 @@ h1 { font-size: 17px; font-weight: 600; margin: 0 0 2px; }
   border: 1px solid var(--grid); border-radius: 6px; padding: 3px 8px; }
 .nav button { cursor: pointer; }
 .nav button:disabled { opacity: .4; cursor: default; }
+.nav a.back { color: var(--series-1); text-decoration: none; margin-right: 12px; font-size: 15px; }
+.nav a.back:hover { text-decoration: underline; }
 #wrap { position: relative; user-select: none; }
 svg text { fill: var(--text-secondary); font-size: 11px; }
 svg .ev text { fill: var(--text-primary); }
@@ -171,6 +176,7 @@ details summary { cursor: pointer; color: var(--text-secondary); margin-top: 16p
 <body>
 <div class="viz-root">
   <div class="nav">
+    <a id="back" class="back" hidden></a>
     <button id="prev" title="older (←)">← older</button>
     <select id="pick"></select>
     <button id="next" title="newer (→)">newer →</button>
@@ -183,6 +189,14 @@ details summary { cursor: pointer; color: var(--text-secondary); margin-top: 16p
 </div>
 <script>
 const ALL = __DATA__;
+if (ALL.back) {  // back to the journal's dashboard, in the journal's language
+  const a = document.getElementById("back");
+  let lang = "ru";
+  try { lang = localStorage.getItem("lang") || "ru"; } catch (e) {}
+  a.href = ALL.back;
+  a.textContent = lang === "en" ? "← Dashboard" : "← Дашборд";
+  a.hidden = false;
+}
 const RECS = ALL.recs;                // newest first
 const SVGNS = "http://www.w3.org/2000/svg";
 const svg = document.getElementById("chart");
@@ -513,6 +527,13 @@ function table() {
 const fromHash = RECS.findIndex(r => r.id === decodeURIComponent(location.hash.slice(1)));
 select(fromHash >= 0 ? fromHash : Math.max(0, RECS.findIndex(r => r.id === ALL.current)));
 addEventListener("resize", render);
+if (ALL.live) {  // coffee serve: reload when a recording changes (labels added after the brew)
+  let seen = null;
+  setInterval(() => fetch("/plot.stamp", {cache: "no-store"}).then(r => r.text()).then(st => {
+    if (seen !== null && st !== seen) location.reload();
+    seen = st;
+  }).catch(() => {}), 2000);
+}
 </script>
 </body>
 </html>
