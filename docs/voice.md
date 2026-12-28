@@ -146,6 +146,8 @@ brewing and starts the scale timer at the expected main pump (heat-up 4.6 s + 1.
 pause, minus 1.5 s so the scale takes the command in time), so the owner presses nothing. First live run 27-12: tare at +2.0 s,
 timer at +24.4 s, first drop at +28.3 s; the owner liked it and wants no adjustment (shot times are compared from
 the first drop). The guide's "Таймер." follows the scale timer as before.
+From 28-12 evening the timer start at the expected main pump is a tare and start together (`0x07`), so the stand's
+drift is zeroed right before the shot; when the stream comes first, only the timer starts.
 After the shot (owner, 28-12) the autopilot stops the scale timer and zeroes it when the cup comes off the stand, and
 tares the scale when the cup with the shot is back on it (the juice is next, the owner reads only the juice).
 Replayed on 25-28 Dec: zero within 0.4 s of the lift, tare about 1 s after the cup is back

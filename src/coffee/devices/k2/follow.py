@@ -10,7 +10,7 @@ the viewer needs weight data, so it does not show such a file. Lines it writes:
   {"type": "k2", "t": ..., "state": "brewing", "temp_c": 86}     on every state change only
   {"type": "k2_stop", "t": ..., "at": 18.0, "g": 18.2, "sent": 1, "ok": true}     --machine-stop-at
   {"type": "k2_temp", "t": ..., "temp_c": 89}     while brewing, on every change (to learn the heat-up)
-  {"type": "k2_auto", "t": ..., "cmd": "timer_start", "why": "due" | "flow", "due": 32.4}
+  {"type": "k2_auto", "t": ..., "cmd": "tare_timer" | "timer_start", "why": "due" | "flow", "due": 32.4}
   {"type": "k2_auto", "t": ..., "cmd": "timer_zero", "why": "cup_off"}, then "tare", "why": "cup_back"
 
 Scale autopilot (`--machine-auto-scale`, needs --scale): the owner tares the cup before the main pump
@@ -18,7 +18,9 @@ and starts the scale timer on it; this does it instead. Tare 2 s after the machi
 heats first, nothing drips yet), so pre-infusion drips count in the yield; the timer at the expected
 main pump start minus 1.5 s: heat-up 4.6 + 1.6 s per degree from the start temperature to the set one (fits five
 shots of 22-26 Dec within about 1 s), then soak and pause. If the scale shows a steady stream earlier
-(+0.8 g in each of two seconds), the timer starts then. Nothing is sent if the scale timer already runs.
+(+0.8 g in each of two seconds), the timer starts then. At the expected main pump the scale is tared again
+together with the timer start (owner, 28-12: the stand drifts; drips of the pre-infusion are then not in the
+yield); when the stream came first only the timer starts. Nothing is sent if the scale timer already runs.
 After the shot it stops the timer and zeroes it when the cup comes off, and tares the scale when the cup
 comes back onto it (the juice is next), so the owner sees only the juice.
 
@@ -234,8 +236,11 @@ async def autopilot(session: Session, start_c: float, settings: dict, brewing) -
         except TimeoutError:
             why = "due"
         if brewing() and session.timer_ms == 0:
-            session.scale_command("timer_start")
-            session.write({"type": "k2_auto", "t": session.t(), "cmd": "timer_start", "why": why, "due": round(due, 1)})
+            # owner, 28-12: tare together with the timer at the main pump (the stand drifts by then); not when
+            # the stream is already running, a tare then would drop the first grams of the shot
+            cmd = "tare_timer" if why == "due" else "timer_start"
+            session.scale_command(cmd)
+            session.write({"type": "k2_auto", "t": session.t(), "cmd": cmd, "why": why, "due": round(due, 1)})
         else:
             return
     finally:
