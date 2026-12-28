@@ -55,7 +55,7 @@ Voice and hints
 - Mid-brew hints through `~/.cache/coffee/say.txt`, useful ones only; a correction in the middle of a recipe is welcome.
 
 After a brew, unasked
-1. Label the recording (`docs/labeling.md`, English). Never show an unlabeled graph; ask about anything unclear on the curve.
+1. Label the recording (`docs/labeling.md`, English). Never show an unlabeled graph; ask about anything unclear on the curve. Then open the labeled graph in the browser every time, before the summary: `open "http://127.0.0.1:8765/plot.html#<recording path without recordings/, spaces as %20>"` (`coffee serve`), or `uv run coffee plot <file>` if it is not running.
 2. Summarise the key points, not every point: dose, first drop, output at control seconds (espresso 10/15/20/25/30 s from the first drop; V60 at each pour), flow, pump stop, drip-through, cup and ratio.
 3. Taste and score only in the owner's words. Drinks with milk or juice: do not ask about taste, record the process only.
 4. `git pull` first (the owner writes from two Macs). Append to the journal (one JSON object per line, `ensure_ascii=False`, fields as in `docs/journal.md`; earlier lines are changed only to fix a mistake): the brew, the recipe for the next one, a finding if there is one; `reference: false` for a brew that must not guide the next recipe; a lot finished → `in_stock: false`. Then `coffee journal check`, the page `coffee serve` (http://127.0.0.1:8765) follows the journal by itself; if it is not running, start it in the background, commit and push (with the recording and labels).
