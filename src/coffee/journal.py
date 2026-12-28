@@ -25,6 +25,7 @@ REQUIRED = {
     "grinder": ("date", "grinder", "grind"),
 }
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}$")
+TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d$")
 
 
 def load(path: Path = DEFAULT) -> list[dict]:
@@ -57,6 +58,8 @@ def check(records: list[dict], root: Path | None = None) -> list[str]:
                 errs.append(f"{where}: no {k}")
         if r.get("date") is not None and not DATE.match(str(r["date"])):
             errs.append(f"{where}: date must be YYYY-MM-DD")
+        if r.get("time") is not None and not TIME.match(str(r["time"])):
+            errs.append(f"{where}: time must be HH:MM")
         if t in ("brew", "recipe", "note"):
             if r.get("lot") not in lots:
                 errs.append(f"{where}: unknown lot {r.get('lot')!r}")
@@ -80,6 +83,8 @@ def check(records: list[dict], root: Path | None = None) -> list[str]:
                     errs.append(f"{where}: taste {k} must be 0-10")
             if root and r.get("recording") and not (root / r["recording"]).is_file():
                 errs.append(f"{where}: recording not found: {r['recording']}")
+            elif r.get("recording") and not r.get("time"):
+                errs.append(f"{where}: time missing (HH:MM, the recording's start)")
         if t == "recipe" and r.get("after") is not None and r["after"] not in brews:
             errs.append(f"{where}: after {r['after']!r} is not an earlier brew")
         if t == "note" and any(b not in brews for b in r.get("brews", [])):

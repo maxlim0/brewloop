@@ -10,17 +10,18 @@ the viewer needs weight data, so it does not show such a file. Lines it writes:
   {"type": "k2", "t": ..., "state": "brewing", "temp_c": 86}     on every state change only
   {"type": "k2_stop", "t": ..., "at": 18.0, "g": 18.2, "sent": 1, "ok": true}     --machine-stop-at
   {"type": "k2_temp", "t": ..., "temp_c": 89}     while brewing, on every change (to learn the heat-up)
-  {"type": "k2_auto", "t": ..., "cmd": "tare_timer" | "timer_start", "why": "due" | "flow", "due": 32.4}
+  {"type": "k2_auto", "t": ..., "cmd": "tare", "why": "mid_soak"}
+  {"type": "k2_auto", "t": ..., "cmd": "timer_start", "why": "due" | "flow", "due": 32.4}
   {"type": "k2_auto", "t": ..., "cmd": "timer_zero", "why": "cup_off"}, then "tare", "why": "cup_back"
 
 Scale autopilot (`--machine-auto-scale`, needs --scale): the owner tares the cup before the main pump
 and starts the scale timer on it; this does it instead. Tare 2 s after the machine starts brewing (it
-heats first, nothing drips yet), so pre-infusion drips count in the yield; the timer at the expected
+heats first, nothing drips yet; since 28-12 in the middle of the soak instead, see below); the timer at the expected
 main pump start minus 1.5 s: heat-up 4.6 + 1.6 s per degree from the start temperature to the set one (fits five
 shots of 22-26 Dec within about 1 s), then soak and pause. If the scale shows a steady stream earlier
-(+0.8 g in each of two seconds), the timer starts then. At the expected main pump the scale is tared again
-together with the timer start (owner, 28-12: the stand drifts; drips of the pre-infusion are then not in the
-yield); when the stream came first only the timer starts. Nothing is sent if the scale timer already runs.
+(+0.8 g in each of two seconds), the timer starts then. Nothing is sent if the scale timer already runs.
+The tare comes in the middle of the soak (owner, 28-12: the stand drifts after the cup is set; a drop before
+then is not in the yield), not 2 s after the start as before.
 After the shot it stops the timer and zeroes it when the cup comes off, and tares the scale when the cup
 comes back onto it (the juice is next), so the owner sees only the juice.
 
@@ -203,13 +204,16 @@ async def stop_pump(m: Machine, session: Session, at: float, g: float, brewing) 
 
 
 async def autopilot(session: Session, start_c: float, settings: dict, brewing) -> None:
-    """Tare after the start, timer at the main pump (or at the main flow if it comes first)."""
+    """Tare in the middle of the soak, timer at the main pump (or at the main flow if it comes first)."""
     t0, due = session.t(), main_pump_due(start_c, settings)
-    await asyncio.sleep(2.0)
+    # owner, 28-12: the stand drifts after the cup is set and the machine started; tare in the middle of the
+    # soak (no logic for drops: a drip before then is lost from the yield, rare on 8 + 10)
+    tare_at = due - settings["soak"] / 2 - settings["pause"]
+    await asyncio.sleep(max(2.0, tare_at))
     if not brewing() or session.timer_ms > 0:
         return
     session.scale_command("tare")
-    session.write({"type": "k2_auto", "t": session.t(), "cmd": "tare"})
+    session.write({"type": "k2_auto", "t": session.t(), "cmd": "tare", "why": "mid_soak"})
     await asyncio.sleep(1.0)  # the tare lands
     seen: list[tuple[float, float]] = []
     flow = asyncio.Event()
@@ -236,11 +240,8 @@ async def autopilot(session: Session, start_c: float, settings: dict, brewing) -
         except TimeoutError:
             why = "due"
         if brewing() and session.timer_ms == 0:
-            # owner, 28-12: tare together with the timer at the main pump (the stand drifts by then); not when
-            # the stream is already running, a tare then would drop the first grams of the shot
-            cmd = "tare_timer" if why == "due" else "timer_start"
-            session.scale_command(cmd)
-            session.write({"type": "k2_auto", "t": session.t(), "cmd": cmd, "why": why, "due": round(due, 1)})
+            session.scale_command("timer_start")
+            session.write({"type": "k2_auto", "t": session.t(), "cmd": "timer_start", "why": why, "due": round(due, 1)})
         else:
             return
     finally:
