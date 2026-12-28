@@ -146,9 +146,11 @@ brewing and starts the scale timer at the expected main pump (heat-up 4.6 s + 1.
 pause, minus 1.5 s so the scale takes the command in time), so the owner presses nothing. First live run 27-12: tare at +2.0 s,
 timer at +24.4 s, first drop at +28.3 s; the owner liked it and wants no adjustment (shot times are compared from
 the first drop). The guide's "Таймер." follows the scale timer as before.
-After the shot (owner, 28-12: the running timer annoyed him) the autopilot stops the scale timer when the cup comes
-off and resets it to zero at the next tare (the scale out on the table); replayed on 26-28 Dec: stop within 0.3 s
-of the lift, reset at the tare before the juice.
+After the shot (owner, 28-12) the autopilot stops the scale timer and zeroes it when the cup comes off the stand, and
+tares the scale when the cup with the shot is back on it (the juice is next, the owner reads only the juice).
+Replayed on 25-28 Dec: zero within 0.4 s of the lift, tare about 1 s after the cup is back
+(`tests/test_auto_scale.py`). Live 28-12 evening (the earlier version): stop 0.4 s after the lift.
+The guide also recognises a cup tared within a second of being put down, and says no sugar once the machine runs.
 
 
 ## Hints from outside

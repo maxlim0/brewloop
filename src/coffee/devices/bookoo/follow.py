@@ -19,7 +19,7 @@ timer is started on the scale by hand before the first pour; a timer reset arms 
 again. The beep is the beep volume command with the volume the scale already reports, so nothing
 changes on the scale (docs/protocol-notes.md, "Audible signal"); at volume 0 it is silent.
 
-Other devices may ask for "tare", "timer_start", "timer_stop" or "timer_reset" (`session.scale_command`, e.g. the K2 with
+Other devices may ask for "tare", "timer_start" or "timer_zero" (stop and reset) (`session.scale_command`, e.g. the K2 with
 --machine-auto-scale); each sent command is written as {"type": "scale_cmd", "t": ..., "cmd": "tare"}.
 
 On firmware V4.0.1+ a keep-awake command is sent every minute, so the scale does not power off in
@@ -146,7 +146,7 @@ async def beeper(c: BleakClient, scale: Scale) -> None:
 
 
 SCALE_COMMANDS = {"tare": [p.CMD_TARE], "timer_start": [p.CMD_TIMER_RESET, p.CMD_TIMER_START],
-                  "timer_stop": [p.CMD_TIMER_STOP], "timer_reset": [p.CMD_TIMER_RESET]}
+                  "timer_zero": [p.CMD_TIMER_STOP, p.CMD_TIMER_RESET]}
 
 
 async def commander(c: BleakClient, scale: Scale) -> None:
