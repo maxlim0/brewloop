@@ -188,7 +188,7 @@ class EspressoGuide(P.Guide):
         if amt < 0.5:
             return
         step_g, hold = (1.0, 1.0) if ph == "juice" else (0.1, 1.5)
-        if self.m_amount is None or abs(amt - self.m_amount) >= step_g:
+        if self.m_amount is None or round(abs(amt - self.m_amount), 2) >= step_g:  # 8.0 - 7.9 is 0.0999… in floats (29-12)
             self.m_amount, self.m_since = amt, t
         if ph == "beans":
             return  # confirmed when the container comes off

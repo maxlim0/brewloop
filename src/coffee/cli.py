@@ -102,6 +102,21 @@ def selected(a: argparse.Namespace) -> list[tuple]:
     return [(d, d.record_opts(a)) for d in chosen]
 
 
+def lot_folder_error(out: Path) -> str | None:
+    """`recordings/<lot>/<method>` must name a lot of the journal by its `name` (a wrong folder
+    on 29-12 put a brew beside the lot's archive). None when fine or when there is no journal."""
+    parts = out.parts
+    if "recordings" not in parts or not journal.DEFAULT.exists():
+        return None
+    i = parts.index("recordings")
+    if len(parts) < i + 3:
+        return None
+    names = sorted(r["name"] for r in journal.load(journal.DEFAULT) if r.get("type") == "lot" and r.get("name"))
+    if parts[i + 1] in names:
+        return None
+    return f"-o: lot folder {parts[i + 1]!r} is not a lot name in the journal; lots: " + ", ".join(names)
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = build_parser()
     a = ap.parse_args(argv)
@@ -125,6 +140,9 @@ def main(argv: list[str] | None = None) -> None:
                 devices = selected(a)
             except ValueError as e:
                 ap.error(str(e))
+            bad = lot_folder_error(Path(a.out))
+            if bad:
+                ap.error(bad)
             asyncio.run(record(a.label, Path(a.out), devices, show_plot=not a.no_plot))
         else:
             next(d for d in DEVICES if d.kind == a.cmd).run(a, ap.error)
