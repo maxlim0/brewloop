@@ -425,8 +425,11 @@ class Guide:
             self.base[ev] = old  # the amount is read against this level when it is taken off
         if ev in ("container_off", "kettle_off"):  # final amount: the fine level before the take-off
             src = "dose" if ev == "container_off" else "kettle_fill"
-            if src in self.base and self.fine is not None:
-                setattr(self, "dose_g" if src == "dose" else "kettle_g", self.fine - self.base[src])
+            if src in self.base:
+                # the fine level, unless it is stale: water sloshing in the kettle kept the spread over 0.2 g
+                # after a fill poured in one go, so the fine level stayed at the empty kettle (29-12: "0 грамм")
+                top = self.fine if self.fine is not None and abs(self.fine - old) < STEP else old
+                setattr(self, "dose_g" if src == "dose" else "kettle_g", top - self.base[src])
         kind = "confirm" if ev in self.expect else "guess"
         before = (self.cur, self.expect)
         self.advance(ev)
