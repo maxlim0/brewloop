@@ -357,7 +357,10 @@ class Guide:
             if i + 1 < len(tg) and ("pour", i) not in self.hit and self.tsec >= at and tg[i + 1] not in self.hit:
                 self.hit.add(("pour", i))
                 self.say(t, "pour", None, g, f"Лей до {int(tg[i + 1])}.")
-        if g > tg[-1] + 6 and "over" not in self.hit:
+        # an overflow holds; a hand pressing the dripper before lifting it is one reading (30-12: "Перелив, 214")
+        over = g > tg[-1] + 6
+        self.over_since = (getattr(self, "over_since", None) or t) if over else None
+        if over and t - self.over_since >= 0.5 and "over" not in self.hit:
             self.hit.add("over")
             self.say(t, "pour", None, g, f"Перелив, уже {int(g)}.")
         if tg[-1] in self.hit:
@@ -481,6 +484,12 @@ class Guide:
         elif ev in self.OFF_SCALE:
             tail = " " + self.OFF_SCALE[ev].format(grind=self.grind_text(),
                                             temp=f" на {self.temp}" if self.temp else "") + tail
+        if ev.startswith("kettle"):
+            self.kettle_seen = True
+        elif ev in ("cup_on", "dripper_on") and self.temp and not getattr(self, "kettle_seen", False):
+            # the kettle was filled off the scale (30-12): the temperature is still the owner's cue
+            self.kettle_seen = True
+            tail = f" Чайник на {self.temp}." + tail
         self.say(t, kind, ev, d, text + "." + tail)
 
 
