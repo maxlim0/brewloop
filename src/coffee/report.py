@@ -240,7 +240,7 @@ let LANG = new URLSearchParams(location.search).get("lang") || (() => { try { re
 const EN = {
   "Эспрессо": "Espresso", "Джезва": "Dzezva", "Мока": "Mokka", "другое": "other",
   "г": "g", "мл": "ml", "л": "L", "кг": "kg", "мес.": "mo", "порц.": "serv.",
-  "К": "Ac", "Г": "Bi", "С": "Sw", "Т": "Bo", "сахар": "sugar", "сок": "juice",
+  "К": "Ac", "Г": "Bi", "С": "Sw", "Т": "Bo", "сахар": "sugar", "сок": "juice", "молоко": "milk",
   "Доза": "Dose", "Помол": "Grind", "Вода": "Water", "Проливы": "Pours", "Стекло": "Drawdown",
   "Поток · пред+пауза · extr": "Flow · soak+pause · extr", "Г/с": "g/s", "Стоп → встал": "Stop → stopped", "сам": "self",
   "Выход": "Output", "Напиток": "Drink", "Объём": "Volume", "Старт": "Start", "Снял": "Off", "Плита": "Heat", "Пошёл": "Flow start",
@@ -290,7 +290,7 @@ const scoreTag = v => v == null ? "" : `<span class="score ${v >= 5 ? "s-hi" : v
 const taste = t => !t ? "" : [["acidity", "К"], ["bitterness", "Г"], ["sweetness", "С"], ["body", "Т"]].filter(([k]) => k in t).map(([k, l]) => T(l) + t[k]).join(" ");
 const pours = p => !p ? "" : p.map(([t, g]) => t == null ? g : `${mmss(t)}→${g}`).join(" ");
 const k2 = m => !m ? "" : `${m.flow} · ${m.soak_s}+${m.pause_s} · ${m.extraction ?? "—"}`;
-const sugarJuice = a => !a ? "" : ["sugar_g", "juice_g"].some(k => k in a) ? `${T("сахар")} ${num(a.sugar_g)}, ${T("сок")} ${num(a.juice_g)}` : Object.keys(a).join(", ");
+const sugarJuice = a => !a ? "" : ["sugar_g", "juice_g"].some(k => k in a) ? `${T("сахар")} ${num(a.sugar_g)}, ${T("сок")} ${num(a.juice_g)}` : "milk_g" in a ? `${T("молоко")} ${num(a.milk_g)}` : Object.keys(a).join(", ");
 
 // columns per method: [title, value(brew)]
 const COLS = {
