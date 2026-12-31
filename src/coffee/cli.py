@@ -21,7 +21,7 @@ from pathlib import Path
 from bleak import BleakScanner
 
 from .devices import DEVICES
-from . import journal
+from . import bluetooth, journal
 from .plot import plot
 from .report import report, serve
 from .record import record
@@ -143,6 +143,8 @@ def main(argv: list[str] | None = None) -> None:
             bad = lot_folder_error(Path(a.out))
             if bad:
                 ap.error(bad)
+            if not bluetooth.ensure_on():
+                raise SystemExit("Bluetooth is off: nothing recorded")
             asyncio.run(record(a.label, Path(a.out), devices, show_plot=not a.no_plot))
         else:
             next(d for d in DEVICES if d.kind == a.cmd).run(a, ap.error)
