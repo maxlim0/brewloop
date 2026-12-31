@@ -29,7 +29,7 @@ class EnsureOn(unittest.TestCase):
         self.assertEqual(run(FakePower(on=True)), (True, []))
 
     def test_switched_on_by_itself(self):
-        self.assertEqual(run(FakePower()), (True, [bluetooth.DONE]))
+        self.assertEqual(run(FakePower()), (True, []))
 
     def test_asks_until_the_owner_switches_it_on(self):
         ok, said = run(FakePower(can_set=False, on_after=50))  # on during the second wait

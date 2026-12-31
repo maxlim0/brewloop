@@ -1,7 +1,7 @@
 """Bluetooth power on macOS before a recording.
 
 With Bluetooth off every device fails at once ("Bluetooth device is turned off", 31-12). The recorder
-first switches it on by itself (IOBluetooth's controller power switch, the call `blueutil` uses; no
+first switches it on by itself, silently (IOBluetooth's controller power switch, the call `blueutil` uses; no
 install needed), and when that does not work it asks aloud up to three times, 30 s apart, and waits.
 Elsewhere than macOS nothing is checked.
 """
@@ -14,7 +14,6 @@ import time
 from typing import Callable
 
 ASK = "Блютус на маке выключен. Включи блютус."
-DONE = "Блютус был выключен, я его включил."
 
 
 class Power:
@@ -65,8 +64,7 @@ def ensure_on(p: Power | None = None, say: Callable[[str], None] = speak, tries:
     except Exception:  # noqa: BLE001 - any failure of the private call: fall back to asking
         pass
     if wait_on(p, 5, sleep):
-        out("Bluetooth was off: switched it on")
-        say(DONE)
+        out("Bluetooth was off: switched it on")  # silently (owner, 31-12)
         return True
     for _ in range(tries):
         out("Bluetooth is off: asking the owner to switch it on")
