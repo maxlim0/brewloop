@@ -39,6 +39,7 @@ Writing a recipe
 - No WDT, tamping or distribution steps; no "pour slowly" for dzezva.
 - V60: take the pour times of the last brew, unless the owner asks for earlier ones. The usual recipe is 200 g water.
 - Espresso: next to extraction write the seconds of the main pour (extraction − soak − pause). Change one parameter at a time.
+- Espresso on a new lot: keep the machine settings of the settled recipe (Black Art: 92 °C, flow 3, soak 8, pause 10) but extraction 80, and stop by weight (`--machine-stop-at`); calibrate from that recording, then set a short extraction (owner, 31-12).
 - Scores are out of 10.
 - Recipe first, discussion second. Never start a recording together with the recipe.
 
