@@ -428,6 +428,10 @@ class Guide:
             self.base[ev] = old  # the amount is read against this level when it is taken off
         if ev in ("container_off", "kettle_off"):  # final amount: the fine level before the take-off
             src = "dose" if ev == "container_off" else "kettle_fill"
+            if src == "dose" and "dose" not in self.base and old > 0:
+                # the beans were on the tared container before the scale connected (01-01: 12,1 g on the scale,
+                # the guide said the recipe's 13,0): the level before the lift is the dose
+                self.base["dose"] = 0.0
             if src in self.base:
                 # the fine level, unless it is stale: water sloshing in the kettle kept the spread over 0.2 g
                 # after a fill poured in one go, so the fine level stayed at the empty kettle (29-12: "0 грамм")
@@ -449,7 +453,7 @@ class Guide:
 
     def event_text(self, ev, d):
         return self.SAY.get(ev, ev).format(g=g_(d), time=t_(self.tsec),
-                                           dose=fmt_g(getattr(self, "dose_g", None) or self.dose),
+                                           dose=fmt_g(getattr(self, "dose_g", None) or 0),
                                            water=g_(getattr(self, "kettle_g", None) or 0))
 
     def speak_event(self, t, ev, d, kind, before):
@@ -463,6 +467,15 @@ class Guide:
             text, kind = "Чайник, тара", "confirm"  # unmistakable by weight; the owner tares it next
         if ev == "dripper_on" and d > 76.2:
             text += " с фильтром"
+        if ev == "container_off":  # the weighed beans, never the recipe's number in their place (01-01)
+            got, want = getattr(self, "dose_g", None), self.dose or 0
+            if got is None:
+                text = "Зерно сняли"
+            elif want and round(abs(want - got), 2) > 0.4:  # 13 - 12.6 is 0.4000…1 in floats
+                short = want - got > 0
+                self.dose_short = short  # then no "Смолите зерно": the owner puts the beans back and adds
+                text += f". {'Не хватает' if short else 'Лишние'} {fmt_g(abs(want - got))}" + \
+                    (f" до {str(round(want, 1)).removesuffix('.0').replace('.', ',')}" if short else "")
         if ev == "grounds_in":  # exact grams; short of the recipe: say so; the recipe once, when the dose is in
             want = self.dose or 0
             text = f"Кофе в воронке, {fmt_g(d)}"
@@ -481,6 +494,8 @@ class Guide:
         tail = " Можно выключать весы." if ev == "cup_off" else self.next_text()
         if ev == "kettle_off" and (self.kettle_g or 0) < self.targets[-1]:
             tail = ""  # not the brew water (poured back, refilled): no heating yet
+        elif ev == "container_off" and getattr(self, "dose_short", False):
+            tail = ""
         elif ev in self.OFF_SCALE:
             tail = " " + self.OFF_SCALE[ev].format(grind=self.grind_text(),
                                             temp=f" на {self.temp}" if self.temp else "") + tail
