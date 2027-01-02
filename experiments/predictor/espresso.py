@@ -130,6 +130,11 @@ class EspressoGuide(P.Guide):
         if abs(d) > 300:  # the scale lifted or carried
             return
         grind = f" на {self.grind}" if self.grind else ""
+        if ph == "cup" and 13 <= d <= 45 and t - getattr(self, "dose_said_at", -999) < 120:
+            # the container back after "Зерно взвешено" (02-01: said 13,4, then beans taken out to 12,0):
+            # weighing again, the next lift is said with the new weight
+            self.beans_off, self.put_back = False, (t, self.amount_before)
+            return
         if ph == "beans" and -45 <= d <= -15 and self.got_beans:
             back, dose = self.put_back
             # put back for a moment only: that reading has the hand in it
@@ -163,6 +168,7 @@ class EspressoGuide(P.Guide):
         if self.off_pending and t - self.off_pending[0] >= 8:
             _, amt = self.off_pending
             self.off_pending, self.beans_off = None, True
+            self.dose_said_at = t
             self.say(t, "confirm", "container_off", -amt, f"Зерно взвешено, {fmt(amt)} грамма. Смолите зерно.")
 
     def measure_reset(self, t):
